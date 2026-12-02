@@ -494,3 +494,12 @@ Each edit is made on its own to the lines of item 10, and the structure check SH
 | " (Landauer et al., 1999)" | reported | a listed author with an unlisted year |
 | " (PsychQuantAgent/claude-code-logos#1983)" | not reported | an issue reference is provenance |
 | " (Black & Moran, 1982)" | not reported | a listed work |
+
+<!-- @trace
+source: idd-45-practice-9-one-action
+updated: 2026-12-02
+code:
+  - plugins/skill-best-practices/skills/skill-best-practices/SKILL.md
+tests:
+  - plugins/skill-best-practices/tests/test_hooks.py
+-->
