@@ -230,15 +230,16 @@ ITEM_10_PHRASES = ("judged by what the user wants done, from the person's point 
                    "One way to apply it adapts the sentence of item 6",
                    "The same result asked for in different words is one action",
                    "Only these six; do not extend the list by similarity, and judge any other case by the criterion itself",
-                   "a step is an action of its own when the person wants it done in its own right",
-                   "A check that exists only to carry out another request is a different matter",
-                   "What decides is whether findings or a changed text were asked for, not how long the passage is",
+                   "a step that prepares for another counts as an action of its own, judged from the person's point of view",
+                   "A check that runs only as part of carrying out another request is taken up in the readings below",
+                   "What decides is whether findings or a changed text were asked for.",
+                   "The owner ruled the first two in general terms; the other four were ruled for cases of one plugin",
                    "the readings were not ruled on one by one",
                    "is not a separate skill; the skills that need it may share it as a script or an agent",
-                   "because batching is how the skill works and not something the person chooses",
+                   "(that skill switches to batches by the size of the manuscript)",
                    "two of the five kinds in item 2",
                    "this is a reading of item 2, not a separate ruling",
-                   "a query that a skill makes for its own use does not make it a query",
+                   "a query that a skill makes for its own use does not count; this is a reading of item 2, not a separate ruling",
                    "may call several actions to do so",
                    "Item 9's check still does not split a skill; whether to split one is decided here",
                    "two skills may share scripts or agents underneath",
@@ -246,8 +247,7 @@ ITEM_10_PHRASES = ("judged by what the user wants done, from the person's point 
                    "The cost of the rule is known",
                    "descriptions are dropped to fit the budget when there are many skills, starting with the skills "
                    "used least (Claude Code skills documentation, read 2026-11-23)",
-                   "No rule for weighing one more skill against one more mode inside an existing skill has been adopted, "
-                   "and the cost is not an exception to this item",
+                   "No rule for weighing one more skill against one more mode inside an existing skill has been adopted.",
                    "When an object should become a plugin of its own",
                    "it is a case, not a rule",
                    "no study was read for this item, and it rests on a decision, not on research",
@@ -266,7 +266,7 @@ RULE_5_ONE_ACTION_PHRASES = ("A skill does one kind of action, judged from the p
                              "Practice 9 item 10 gives the six settled cases, the readings used with them and what is "
                              "not decided",
                              "the rule rests on a decision and one worked case, not on a study")
-SETTLED_INTRO = "Six cases are settled."
+SETTLED_INTRO = "Six points are settled."
 SETTLED_CASES = (  # (how the bullet starts, the example it keeps), in order
     ("Setting up and filling are two actions.",
      "\"Set up the record for this manuscript\" and \"split this section into claims\" are asked for separately"),
@@ -274,16 +274,19 @@ SETTLED_CASES = (  # (how the bullet starts, the example it keeps), in order
      "\"Go through this section item by item and record what you find\" asks for the findings; "
      "\"fix these findings\" asks for the changes"),
     ("A quick check and an audit before submission are two actions.",
-     "They differ in what the person gets, not in how long they take"),
+     "One answers whether the files are well formed, pass or fail; the other produces a report on the whole "
+     "manuscript, with issues filed for the serious findings"),
     ("Fixing the findings of a review is one action,",
      "the person says \"fix these\", and where each fix goes is decided inside the skill"),
     ("Making an outline and revising one are two actions;",
-     "making it from an existing manuscript and making it from a title and notes are one"),
-    ("\"Which sections are approved\" is answered inside \"where does this manuscript stand\":",
-     "it does not say that a narrow question always folds into a broader one"))
+     "making it from an existing manuscript and making it from nothing are one: the same request, with or "
+     "without a manuscript in hand"),
+    ("A narrower read-only question folds into the broader one that needs its answer:",
+     "\"which sections are approved\" is answered inside \"where does this manuscript stand\", so it has no "
+     "skill of its own"))
 READINGS_START = "Three readings of the criterion were used to draw up the table of skills that the owner adopted"
 READINGS_DISCLAIMER = "the readings were not ruled on one by one"
-READING_MARKERS = ("runs only as part of carrying out another request",
+READING_MARKERS = ("an operation that runs only as part of carrying out another request",
                    "saying what the next step is and carrying it out",
                    "the same request about another object")
 ITEM_2_READING = "this is a reading of item 2, not a separate ruling"
@@ -586,7 +589,7 @@ def item_10_mutations(block):
             "    - An operation that runs only as part of carrying out another request is not a separate skill."
             if i == bullets[-1] else (line.replace(first, "") if i == readings else line)
             for i, line in enumerate(block)],
-        "(d) delete the item 2 reading": replaced(item_2_line, "; " + ITEM_2_READING + ",", ","),
+        "(d) delete the item 2 reading": replaced(item_2_line, "; " + ITEM_2_READING + ".", "."),
         "(e) restore the old split sentence": replaced(
             split_line, split_old, "In an existing plugin a split changes names, so item 5 governs: the plugin's "
             "skills are regrouped and renamed together, not one at a time."),
