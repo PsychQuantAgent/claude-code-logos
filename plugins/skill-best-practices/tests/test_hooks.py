@@ -220,6 +220,61 @@ RULE_5_NEIGHBOUR_PHRASES = ("Read the name next to the other skill names in its 
 ITEM_9_SOURCES = (("Black, J. B., & Moran, T. P. (1982).", "10.1145/800049.801745"),
                   ("Landauer, T. K., Galotti, K. M., & Hartwell, S. (1983).", "10.1145/358150.358157"),
                   ("Rosenberg, J. (1982).", "10.1145/800049.801746"))
+ITEMS_6_TO_10 = "Items 6 to 10 apply to every skill, wherever it lives."
+ITEM_9_POINTER = ("does not split a skill or override the naming grammar; "
+                  "whether a skill is split is decided under item 10")
+ITEM_10_START = "10. **One skill does one kind of action.**"
+ITEM_10_PHRASES = ("judged by what the user wants done, from the person's point of view",
+                   "two operations a person would ask for as different things are different actions",
+                   "The test is not which files a skill writes or whether it changes any",
+                   "Item 6's \"I want to ___\" test is how the criterion is applied",
+                   "The cases below are settled, and only these; do not extend the list by similarity",
+                   "A prerequisite step is an action of its own",
+                   "Judging and fixing are two actions",
+                   "there the diagnosis is a step inside one action",
+                   "A gate and a report on the whole are two actions",
+                   "Fixing what a walk found is one action",
+                   "Creating and revising are two actions, while two ways of creating are one",
+                   "A narrower read-only question folds into the broader one that needs its answer",
+                   "they are not separate rulings",
+                   "An operation nobody asks for by itself",
+                   "Telling the user what comes next and running it are two actions",
+                   "The same action on a different object, or on more of it, is the same action",
+                   "two of the five kinds in item 2",
+                   "this is a reading of item 2, not a separate ruling",
+                   "Item 9's check still does not split a skill; whether to split one is decided here",
+                   "so item 5 governs",
+                   "Two things are not decided",
+                   "How to weigh one more skill against one more mode inside an existing skill is open",
+                   "descriptions are dropped to fit the budget when there are many skills, starting with the skills "
+                   "used least (Claude Code skills documentation, read 2026-11-23)",
+                   "When an object should become a plugin of its own",
+                   "it is a case, not a rule",
+                   "no study was read for this item",
+                   "PsychQuantAgent/claude-code-logos#45",
+                   "PsychQuantHsu/propositions-projects#165")
+AUDIT_ONE_ACTION = ("does the skill do one kind of action, one thing a person would ask for, "
+                    "with an operation nobody asks for by itself left inside the skill that runs it")
+RULE_5_ONE_ACTION_PHRASES = ("A skill does one kind of action, judged from the person's side by what they want done",
+                             "operations a person would ask for as different things go into different skills",
+                             "a prerequisite step counts as an action of its own",
+                             "judging and fixing are separate unless the person asks for one passage to be rewritten",
+                             "an operation nobody asks for by itself stays inside the skill that runs it",
+                             "Practice 9 item 10 gives the settled cases and what is not yet decided",
+                             "the rule rests on a decision and one worked case, not on a study")
+YEAR = r"(?<!\d)\d{4}(?!\d)"
+
+
+def item_block(lines, start):
+    """The item starting at line `start` (its line and the blank or indented lines below it), whitespace collapsed."""
+    return " ".join(" ".join(lines[start:_block_end(lines, start)]).split())
+
+
+def foreign_years(block, entries):
+    """Four-digit numbers in the block that appear in no Sources entry: a citation of a work the list lacks."""
+    import re
+    allowed = set(re.findall(YEAR, " ".join(entries)))
+    return [year for year in re.findall(YEAR, block) if year not in allowed]
 
 
 def source_problems(entries):
@@ -952,6 +1007,31 @@ class SkillWritingReminder(unittest.TestCase):
                 self.assertIn(phrase, item)
         self.assertNotIn("Landauer", item, "rule 5 points to item 9 for the different-syntax case")
 
+    # spec-example: skill-writing-reminder / item 10, the audit question and rule 5 state one action per skill
+    def test_item_10_the_audit_question_and_rule_5_state_one_action_per_skill(self):
+        text = (PLUGIN / "skills" / "skill-best-practices" / "SKILL.md").read_text(encoding="utf-8")
+        lines = practice_9_section(text).splitlines()
+        tens = numbered_lines_outside_fences(lines, 10)
+        self.assertEqual(len(tens), 1, "Practice 9 must hold exactly one line starting '10. ' outside code fences")
+        self.assertTrue(lines[tens[0]].startswith(ITEM_10_START))
+        nines = numbered_lines_outside_fences(lines, 9)
+        self.assertTrue(nines and nines[0] < tens[0], "item 10 must come after the line starting '9. '")
+        self.assertIn(ITEMS_6_TO_10, lines, "items 6 to 10 apply wherever the skill lives")
+        self.assertIn(ITEM_9_POINTER, item_block(lines, nines[0]), "item 9 leaves splitting to item 10")
+        block = item_block(lines, tens[0])
+        for phrase in ITEM_10_PHRASES:
+            with self.subTest(where="item 10", phrase=phrase):
+                self.assertIn(phrase, block)
+        audit = audit_question_9(text.splitlines())
+        self.assertEqual(len(audit), 1, "there must be exactly one audit question numbered 9")
+        self.assertIn(AUDIT_ONE_ACTION, audit[0])
+        self.assertTrue(audit[0].rstrip().endswith("? (Practice 9)"))
+        item = " ".join(self.rule_5().split())
+        for phrase in RULE_5_ONE_ACTION_PHRASES:
+            with self.subTest(where="rule 5", phrase=phrase):
+                self.assertIn(phrase, item)
+        self.assertEqual(rule_5_scope_violations(item), [], "the one-action sentence names no shape or prefix")
+
     # spec-example: skill-writing-reminder / a fence closes only at its own closing line
     def test_a_fence_closes_only_at_its_own_closing_line(self):
         lines = ["````markdown", "```", "9. A quoted item", "````\u00a0", "9. Another quoted item", "````",
@@ -1006,6 +1086,18 @@ class PracticeLists(unittest.TestCase):
         for name, changed in mutations.items():
             with self.subTest(mutation=name):
                 self.assertNotEqual(source_problems(changed), [])
+
+    # spec-example: skill-writing-reminder / item 10 cites no work outside the Sources list
+    def test_item_10_cites_no_work_outside_the_sources_list(self):
+        lines = practice_9_section(self.SKILL.read_text(encoding="utf-8")).splitlines()
+        entries = sources_entries(lines)
+        tens = numbered_lines_outside_fences(lines, 10)
+        self.assertEqual(len(tens), 1, "Practice 9 must hold exactly one item 10")
+        block = item_block(lines, tens[0])
+        self.assertEqual(foreign_years(block, entries), [])
+        for added in (" (Smith, 2001)", " Smith (2001) found the same.", " (Doe et al., 1999, p. 4)"):
+            with self.subTest(mutation=added):
+                self.assertNotEqual(foreign_years(block + added, entries), [])
 
     # spec-example: skill-writing-reminder / Practice 9 states where its naming rules apply
     def test_practice_9_states_where_its_naming_rules_apply(self):
