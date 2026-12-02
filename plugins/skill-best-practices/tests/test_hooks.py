@@ -1257,6 +1257,7 @@ class PracticeLists(unittest.TestCase):
                 self.assertNotEqual(source_problems(changed), [])
 
     # spec-example: skill-writing-reminder / item 10 keeps six settled cases and the readings apart
+    # spec-example: skill-writing-reminder / edits of item 10 that the structure check reports
     def test_item_10_keeps_six_settled_cases_and_the_readings_apart(self):
         block = item_10_lines(practice_9_section(self.SKILL.read_text(encoding="utf-8")).splitlines())
         self.assertEqual(item_10_structure_problems(block), [])

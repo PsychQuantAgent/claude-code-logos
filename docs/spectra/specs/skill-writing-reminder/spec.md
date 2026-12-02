@@ -190,6 +190,7 @@ source: idd-45-practice-9-one-action
 updated: 2026-12-02
 code:
   - plugins/skill-best-practices/skills/skill-best-practices/SKILL.md
+  - plugins/skill-best-practices/rules/skill-writing.md
 tests:
   - plugins/skill-best-practices/tests/test_hooks.py
 -->
@@ -399,6 +400,7 @@ source: idd-45-practice-9-one-action
 updated: 2026-12-02
 code:
   - plugins/skill-best-practices/skills/skill-best-practices/SKILL.md
+  - plugins/skill-best-practices/rules/skill-writing.md
 tests:
   - plugins/skill-best-practices/tests/test_hooks.py
 -->
