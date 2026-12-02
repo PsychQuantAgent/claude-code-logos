@@ -246,8 +246,9 @@ ITEM_10_PHRASES = ("judged by what the user wants done, from the person's point 
                    "A preview given only as part of carrying out the request to run the next steps is not a separate "
                    "action",
                    "and the row for annotating includes annotating in batches",
-                   "Three other rows of the adopted table apply the criterion directly, without one of these readings",
-                   "They were proposed in the draft of the table and adopted with it, not ruled on one by one",
+                   "The adopted table also applies the criterion directly, without one of these readings, in two "
+                   "separations and one grouping",
+                   "all proposed in the draft of the table and adopted with it, not ruled on one by one",
                    "two of the five kinds in item 2",
                    "this is a reading of item 2, not a separate ruling",
                    "a query that a skill makes for its own use does not count; this is a reading of item 2, not a separate ruling",
@@ -315,9 +316,10 @@ READINGS_DISCLAIMER = "the readings were not ruled on one by one"
 READING_MARKERS = ("an operation that runs only as part of carrying out another request",
                    "asking what to do next and asking to have it done",
                    "the same request about another object")
-OTHER_ROWS = ("Three other rows of the adopted table apply the criterion directly, without one of these readings",
-              "They were proposed in the draft of the table and adopted with it, not ruled on one by one",
-              "approving an outline and revising it are two skills",
+OTHER_ROWS = ("The adopted table also applies the criterion directly, without one of these readings, in two "
+              "separations and one grouping",
+              "all proposed in the draft of the table and adopted with it, not ruled on one by one",
+              "approving an outline has a skill of its own, apart from revising it",
               "saying how the sentences of a paragraph connect and saying what to write in the next sentence are two "
               "skills",
               "and one skill answers whether the files are broken, for the ledger, the structure, the outline and the "
@@ -358,8 +360,8 @@ def item_10_lines(section_lines):
 def item_10_structure_problems(block_lines):
     """How item 10 departs from its structure: six settled cases in one list after the line that introduces them,
     each starting as pinned and keeping its example, the first keeping the limit of its ruling; no reading in that
-    list; the paragraph of readings after the list, with its disclaimer, all three readings and, after them, the three
-    other rows at the scope of their rows; the item 2 sign stated as a reading, with the whole sentence on `batch`;
+    list; the paragraph of readings after the list, with its disclaimer, all three readings and, after them, the two
+    separations and the grouping at the scope of their rows; the item 2 sign stated as a reading, with the whole sentence on `batch`;
     the split clause.
 
     A line is a case when its first characters other than white space are "- ", white space being what
@@ -666,8 +668,8 @@ def item_10_mutations(block):
             "and the verification records.", "and one skill checks that the files are well formed, whichever kind of file."),
         "(l) state the next-sentence row more broadly than its row": replaced(
             readings, "saying what to write in the next sentence", "saying what the next sentence is to do"),
-        "(m) remove the disclaimer of the other rows": replaced(
-            readings, " They were proposed in the draft of the table and adopted with it, not ruled on one by one:", ":"),
+        "(m) remove the disclaimer of the separations and the grouping": replaced(
+            readings, ", all proposed in the draft of the table and adopted with it, not ruled on one by one:", ":"),
         "(n) remove the limit of the first point's ruling": replaced(
             bullets[0], " " + PREREQUISITE_LIMIT + ": here", " Here"),
         "(o) restore the item 5 clause of the earlier text": replaced(
