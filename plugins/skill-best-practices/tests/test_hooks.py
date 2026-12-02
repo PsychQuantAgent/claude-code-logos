@@ -225,44 +225,75 @@ ITEM_9_POINTER = ("does not split a skill or override the naming grammar; "
                   "whether a skill is split is decided under item 10")
 ITEM_10_START = "10. **One skill does one kind of action.**"
 ITEM_10_PHRASES = ("judged by what the user wants done, from the person's point of view",
-                   "two operations a person would ask for as different things are different actions",
+                   "operations a person asks for as different things are different actions",
                    "The test is not which files a skill writes or whether it changes any",
-                   "Item 6's \"I want to ___\" test is how the criterion is applied",
-                   "The cases below are settled, and only these; do not extend the list by similarity",
-                   "A prerequisite step is an action of its own",
-                   "Judging and fixing are two actions",
-                   "there the diagnosis is a step inside one action",
-                   "A gate and a report on the whole are two actions",
-                   "Fixing what a walk found is one action",
-                   "Creating and revising are two actions, while two ways of creating are one",
-                   "A narrower read-only question folds into the broader one that needs its answer",
-                   "they are not separate rulings",
-                   "An operation nobody asks for by itself",
-                   "Telling the user what comes next and running it are two actions",
-                   "The same action on a different object, or on more of it, is the same action",
+                   "One way to apply it adapts the sentence of item 6",
+                   "The same result asked for in different words is one action",
+                   "Only these six; do not extend the list by similarity, and judge any other case by the criterion itself",
+                   "a step is an action of its own when the person wants it done in its own right",
+                   "A check that exists only to carry out another request is a different matter",
+                   "What decides is whether findings or a changed text were asked for, not how long the passage is",
+                   "the readings were not ruled on one by one",
+                   "is not a separate skill; the skills that need it may share it as a script or an agent",
+                   "because batching is how the skill works and not something the person chooses",
                    "two of the five kinds in item 2",
                    "this is a reading of item 2, not a separate ruling",
+                   "a query that a skill makes for its own use does not make it a query",
+                   "may call several actions to do so",
                    "Item 9's check still does not split a skill; whether to split one is decided here",
-                   "so item 5 governs",
+                   "two skills may share scripts or agents underneath",
                    "Two things are not decided",
-                   "How to weigh one more skill against one more mode inside an existing skill is open",
+                   "The cost of the rule is known",
                    "descriptions are dropped to fit the budget when there are many skills, starting with the skills "
                    "used least (Claude Code skills documentation, read 2026-11-23)",
+                   "No rule for weighing one more skill against one more mode inside an existing skill has been adopted, "
+                   "and the cost is not an exception to this item",
                    "When an object should become a plugin of its own",
                    "it is a case, not a rule",
-                   "no study was read for this item",
+                   "no study was read for this item, and it rests on a decision, not on research",
+                   "an adopted plan of eighteen skills",
+                   "whether that division serves the people who use the plugin has not been observed",
                    "PsychQuantAgent/claude-code-logos#45",
                    "PsychQuantHsu/propositions-projects#165")
 AUDIT_ONE_ACTION = ("does the skill do one kind of action, one thing a person would ask for, "
-                    "with an operation nobody asks for by itself left inside the skill that runs it")
+                    "with a check that exists only to carry out another request kept out of the skill list")
 RULE_5_ONE_ACTION_PHRASES = ("A skill does one kind of action, judged from the person's side by what they want done",
-                             "operations a person would ask for as different things go into different skills",
-                             "a prerequisite step counts as an action of its own",
-                             "judging and fixing are separate unless the person asks for one passage to be rewritten",
-                             "an operation nobody asks for by itself stays inside the skill that runs it",
-                             "Practice 9 item 10 gives the settled cases and what is not yet decided",
+                             "operations a person asks for as different things go into different skills",
+                             "a step the person wants done in its own right is an action of its own even when another "
+                             "step depends on it",
+                             "a check that exists only to carry out another request is not a separate skill",
+                             "a request for findings and a request for changes are two actions",
+                             "Practice 9 item 10 gives the six settled cases, the readings used with them and what is "
+                             "not decided",
                              "the rule rests on a decision and one worked case, not on a study")
-YEAR = r"(?<!\d)\d{4}(?!\d)"
+SETTLED_INTRO = "Six cases are settled."
+SETTLED_CASES = (  # (how the bullet starts, the example it keeps), in order
+    ("Setting up and filling are two actions.",
+     "\"Set up the record for this manuscript\" and \"split this section into claims\" are asked for separately"),
+    ("Reviewing and fixing are two actions.",
+     "\"Go through this section item by item and record what you find\" asks for the findings; "
+     "\"fix these findings\" asks for the changes"),
+    ("A quick check and an audit before submission are two actions.",
+     "They differ in what the person gets, not in how long they take"),
+    ("Fixing the findings of a review is one action,",
+     "the person says \"fix these\", and where each fix goes is decided inside the skill"),
+    ("Making an outline and revising one are two actions;",
+     "making it from an existing manuscript and making it from a title and notes are one"),
+    ("\"Which sections are approved\" is answered inside \"where does this manuscript stand\":",
+     "it does not say that a narrow question always folds into a broader one"))
+READINGS_START = "Three readings of the criterion were used to draw up the table of skills that the owner adopted"
+READINGS_DISCLAIMER = "the readings were not ruled on one by one"
+READING_MARKERS = ("runs only as part of carrying out another request",
+                   "saying what the next step is and carrying it out",
+                   "the same request about another object")
+ITEM_2_READING = "this is a reading of item 2, not a separate ruling"
+SPLIT_REQUIRED = ("A skill that a split creates is named by the convention the plugin already has",
+                  "the skill that keeps the narrowed work may keep its name",
+                  "when a split comes with a renaming, item 5 governs the renaming")
+SPLIT_FORBIDDEN = ("a split changes names", "renamed together, not one at a time", "regrouped and renamed")
+AUTHOR_ET_AL = r"\b([A-Z][A-Za-z'’-]+) et al\."
+AUTHOR_YEAR = r"\b([A-Z][A-Za-z'’-]+)(?: (?:and|&) [A-Z][A-Za-z'’-]+)?,? \(?(\d{4})(?![\d-])"
+CITED_YEAR = r"(?<![\d#/-])(\d{4})(?![\d-])"
 
 
 def item_block(lines, start):
@@ -270,11 +301,80 @@ def item_block(lines, start):
     return " ".join(" ".join(lines[start:_block_end(lines, start)]).split())
 
 
-def foreign_years(block, entries):
-    """Four-digit numbers in the block that appear in no Sources entry: a citation of a work the list lacks."""
+def item_10_lines(section_lines):
+    """The lines of item 10 as written: its line and the blank or indented lines below it."""
+    tens = numbered_lines_outside_fences(section_lines, 10)
+    assert len(tens) == 1, "Practice 9 must hold exactly one item 10"
+    return section_lines[tens[0]:_block_end(section_lines, tens[0])]
+
+
+def item_10_structure_problems(block_lines):
+    """How item 10 departs from its structure: six settled cases in one list after the line that introduces them,
+    each starting as pinned and keeping its example; no reading in that list; the paragraph of readings after the
+    list, with its disclaimer and all three readings; the item 2 sign stated as a reading; the split clause."""
+    problems = []
+    intro = [i for i, line in enumerate(block_lines) if SETTLED_INTRO in line]
+    if len(intro) != 1:
+        return [f"{len(intro)} lines introduce the settled cases"]
+    bullets = [i for i, line in enumerate(block_lines) if line.lstrip().startswith("- ")]
+    if len(bullets) != len(SETTLED_CASES):
+        problems.append(f"the settled list has {len(bullets)} cases, not {len(SETTLED_CASES)}")
+    if bullets and (bullets[0] < intro[0] or bullets != list(range(bullets[0], bullets[0] + len(bullets)))):
+        problems.append("the settled cases are not one list after the line that introduces them")
+    for k, i in enumerate(bullets):
+        text = block_lines[i].strip()[2:]
+        if k < len(SETTLED_CASES):
+            lead, example = SETTLED_CASES[k]
+            if not text.startswith(lead):
+                problems.append(f"case {k + 1} does not start with {lead!r}")
+            if example not in text:
+                problems.append(f"case {k + 1} lacks its example {example[:40]!r}")
+        problems += [f"case {k + 1} holds the reading {marker!r}" for marker in READING_MARKERS
+                     if marker.lower() in text.lower()]
+    readings = [i for i, line in enumerate(block_lines) if line.strip().startswith(READINGS_START)]
+    if len(readings) != 1:
+        problems.append(f"{len(readings)} paragraphs of readings")
+    else:
+        text = block_lines[readings[0]]
+        if bullets and readings[0] < bullets[-1]:
+            problems.append("the readings come before the end of the settled list")
+        if READINGS_DISCLAIMER not in text:
+            problems.append(f"the readings lack {READINGS_DISCLAIMER!r}")
+        problems += [f"the readings lack {need!r}" for need in ("First,", "Second,", "Third,", *READING_MARKERS)
+                     if need.lower() not in text.lower()]
+    joined = " ".join(" ".join(block_lines).split())
+    if ITEM_2_READING not in joined:
+        problems.append(f"item 10 lacks {ITEM_2_READING!r}")
+    problems += [f"item 10 lacks {need!r}" for need in SPLIT_REQUIRED if need not in joined]
+    problems += [f"item 10 says {bad!r}" for bad in SPLIT_FORBIDDEN if bad.lower() in joined.lower()]
+    return problems
+
+
+def citation_problems(block_text, entries):
+    """Research references in item 10 that the Sources list does not hold.
+
+    A research reference is an author named as "X et al." or before a year ("X (1983)", "X, 1983"), or a year
+    that is not part of a date (2026-11-23) or of an issue number (#45). Each named author must be the first
+    author of a Sources entry, and each year must belong to an entry of the nearest author named before it in the
+    same paragraph. Issue references such as #45 and #165 are provenance, not research citations: not counted.
+    """
     import re
-    allowed = set(re.findall(YEAR, " ".join(entries)))
-    return [year for year in re.findall(YEAR, block) if year not in allowed]
+    problems = []
+
+    def held(author, year=None):
+        return any(e.startswith(author + ",") and (year is None or f"({year})" in e) for e in entries)
+
+    for paragraph in re.split(r"\n\s*\n", block_text):
+        mentions = sorted([(m.start(), m.group(1)) for m in re.finditer(AUTHOR_ET_AL, paragraph)]
+                          + [(m.start(), m.group(1)) for m in re.finditer(AUTHOR_YEAR, paragraph)])
+        problems += [f"{author}: no Sources entry has this first author" for _, author in mentions if not held(author)]
+        for m in re.finditer(CITED_YEAR, paragraph):
+            before = [author for at, author in mentions if at < m.start()]
+            if not before:
+                problems.append(f"{m.group(1)}: a year with no author named before it")
+            elif not held(before[-1], m.group(1)):
+                problems.append(f"{m.group(1)}: no Sources entry for {before[-1]} ({m.group(1)})")
+    return sorted(set(problems))
 
 
 def source_problems(entries):
@@ -453,6 +553,49 @@ def audit_question_9(lines):
 def table_line_below_table_line(lines, row):
     """The row is a whole line, directly below another table line."""
     return row in lines and lines.index(row) > 0 and lines[lines.index(row) - 1].startswith("|")
+
+
+CITATION_MUTATIONS = (" (Smith, 1983)", " Smith (1983) found the same.", " Smith et al. found the same.",
+                      " (Doe et al., 1999, p. 4)", " (Landauer et al., 1999)")
+CITATION_CONTROLS = (" (PsychQuantAgent/claude-code-logos#1983)", " (Black & Moran, 1982)")
+
+
+def item_10_mutations(block):
+    """Edits of item 10 that item_10_structure_problems must report, keyed by what they do."""
+    bullets = [i for i, line in enumerate(block) if line.lstrip().startswith("- ")]
+    readings = next(i for i, line in enumerate(block) if line.strip().startswith(READINGS_START))
+    first = ("First, an operation that runs only as part of carrying out another request (the gate before a write, "
+             "the check before an approval) is not a separate skill; the skills that need it may share it as a "
+             "script or an agent. ")
+    assert first in block[readings], "the first reading is not where the mutation expects it"
+
+    def replaced(i, old, new):
+        assert old in block[i], old
+        return block[:i] + [block[i].replace(old, new)] + block[i + 1:]
+
+    split_old = ("A skill that a split creates is named by the convention the plugin already has, and the skill that "
+                 "keeps the narrowed work may keep its name; when a split comes with a renaming, item 5 governs the "
+                 "renaming.")
+    split_line = next(i for i, line in enumerate(block) if split_old in line)
+    item_2_line = next(i for i, line in enumerate(block) if ITEM_2_READING in line)
+    return {
+        "(a) remove one case": block[:bullets[2]] + block[bullets[2] + 1:],
+        "(b) add a seventh case": block[:bullets[-1] + 1]
+        + ["    - Approving an outline and revising it are two actions."] + block[bullets[-1] + 1:],
+        "(c) move a reading into the settled list": [
+            "    - An operation that runs only as part of carrying out another request is not a separate skill."
+            if i == bullets[-1] else (line.replace(first, "") if i == readings else line)
+            for i, line in enumerate(block)],
+        "(d) delete the item 2 reading": replaced(item_2_line, "; " + ITEM_2_READING + ",", ","),
+        "(e) restore the old split sentence": replaced(
+            split_line, split_old, "In an existing plugin a split changes names, so item 5 governs: the plugin's "
+            "skills are regrouped and renamed together, not one at a time."),
+        "(f) remove the example of a case": replaced(
+            bullets[1], "\"Go through this section item by item and record what you find\" asks for the findings; "
+            "\"fix these findings\" asks for the changes. ", ""),
+        "(g) remove the disclaimer of the readings": replaced(
+            readings, " The owner adopted the table, that is, its rows; the readings were not ruled on one by one.", ""),
+    }
 
 
 class SkillWritingReminder(unittest.TestCase):
@@ -1087,17 +1230,26 @@ class PracticeLists(unittest.TestCase):
             with self.subTest(mutation=name):
                 self.assertNotEqual(source_problems(changed), [])
 
-    # spec-example: skill-writing-reminder / item 10 cites no work outside the Sources list
-    def test_item_10_cites_no_work_outside_the_sources_list(self):
+    # spec-example: skill-writing-reminder / item 10 keeps six settled cases and the readings apart
+    def test_item_10_keeps_six_settled_cases_and_the_readings_apart(self):
+        block = item_10_lines(practice_9_section(self.SKILL.read_text(encoding="utf-8")).splitlines())
+        self.assertEqual(item_10_structure_problems(block), [])
+        for name, changed in item_10_mutations(block).items():
+            with self.subTest(mutation=name):
+                self.assertNotEqual(item_10_structure_problems(changed), [])
+
+    # spec-example: skill-writing-reminder / item 10 cites research only from the Sources list
+    def test_item_10_cites_research_only_from_the_sources_list(self):
         lines = practice_9_section(self.SKILL.read_text(encoding="utf-8")).splitlines()
         entries = sources_entries(lines)
-        tens = numbered_lines_outside_fences(lines, 10)
-        self.assertEqual(len(tens), 1, "Practice 9 must hold exactly one item 10")
-        block = item_block(lines, tens[0])
-        self.assertEqual(foreign_years(block, entries), [])
-        for added in (" (Smith, 2001)", " Smith (2001) found the same.", " (Doe et al., 1999, p. 4)"):
+        block = "\n".join(item_10_lines(lines))
+        self.assertEqual(citation_problems(block, entries), [])
+        for added in CITATION_MUTATIONS:
             with self.subTest(mutation=added):
-                self.assertNotEqual(foreign_years(block + added, entries), [])
+                self.assertNotEqual(citation_problems(block + added, entries), [])
+        for added in CITATION_CONTROLS:
+            with self.subTest(control=added):
+                self.assertEqual(citation_problems(block + added, entries), [])
 
     # spec-example: skill-writing-reminder / Practice 9 states where its naming rules apply
     def test_practice_9_states_where_its_naming_rules_apply(self):
