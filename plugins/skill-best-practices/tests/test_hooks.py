@@ -228,40 +228,49 @@ ITEM_10_PHRASES = ("judged by what the user wants done, from the person's point 
                    "operations a person asks for as different things are different actions",
                    "The test is not which files a skill writes or whether it changes any",
                    "One way to apply it adapts the sentence of item 6",
+                   "as an end in its own right and not as something produced along the way",
                    "The same result asked for in different words is one action",
                    "Only these six; do not extend the list by similarity, and judge any other case by the criterion itself",
-                   "a step that prepares for another counts as an action of its own, judged from the person's point of view",
+                   "The owner ruled that a step that prepares for another counts as an action of its own, judged from "
+                   "the person's point of view; here the person asks to have the record set up, and that is what makes it one",
                    "A check that runs only as part of carrying out another request is taken up in the readings below",
                    "What decides is whether findings or a changed text were asked for.",
                    "The owner ruled the first two in general terms; the other four were ruled for cases of one plugin",
                    "the readings were not ruled on one by one",
                    "is not a separate skill; the skills that need it may share it as a script or an agent",
-                   "(that skill switches to batches by the size of the manuscript)",
+                   "This does not make a preview that a running skill gives into a separate action",
+                   "and the row for annotating includes annotating in batches",
+                   "Other rows of the adopted table show the criterion without a reading of their own",
                    "two of the five kinds in item 2",
                    "this is a reading of item 2, not a separate ruling",
                    "a query that a skill makes for its own use does not count; this is a reading of item 2, not a separate ruling",
                    "may call several actions to do so",
                    "Item 9's check still does not split a skill; whether to split one is decided here",
                    "two skills may share scripts or agents underneath",
-                   "Two things are not decided",
+                   "These things are not decided",
                    "The cost of the rule is known",
                    "descriptions are dropped to fit the budget when there are many skills, starting with the skills "
                    "used least (Claude Code skills documentation, read 2026-11-23)",
-                   "No rule for weighing one more skill against one more mode inside an existing skill has been adopted.",
+                   "No rule for weighing one more skill against one more mode inside an existing skill has been adopted, "
+                   "and no exception for a crowded listing has been adopted either; the tradeoff is open",
                    "When an object should become a plugin of its own",
                    "it is a case, not a rule",
+                   "The worked case had no skill of the guidance or persona kinds; how this item applies to them was not "
+                   "taken up",
                    "no study was read for this item, and it rests on a decision, not on research",
                    "an adopted plan of eighteen skills",
                    "whether that division serves the people who use the plugin has not been observed",
                    "PsychQuantAgent/claude-code-logos#45",
                    "PsychQuantHsu/propositions-projects#165")
 AUDIT_ONE_ACTION = ("does the skill do one kind of action, one thing a person would ask for, "
-                    "with a check that exists only to carry out another request kept out of the skill list")
+                    "where a step the person wants done in its own right counts as one and a check that only serves "
+                    "another request does not, by the reading in item 10")
 RULE_5_ONE_ACTION_PHRASES = ("A skill does one kind of action, judged from the person's side by what they want done",
                              "operations a person asks for as different things go into different skills",
                              "a step the person wants done in its own right is an action of its own even when another "
                              "step depends on it",
-                             "a check that exists only to carry out another request is not a separate skill",
+                             "a check that exists only to carry out another request was kept out of the skill list in "
+                             "the worked case (a reading, see item 10)",
                              "a request for findings and a request for changes are two actions",
                              "Practice 9 item 10 gives the six settled cases, the readings used with them and what is "
                              "not decided",
@@ -281,18 +290,24 @@ SETTLED_CASES = (  # (how the bullet starts, the example it keeps), in order
     ("Making an outline and revising one are two actions;",
      "making it from an existing manuscript and making it from nothing are one: the same request, with or "
      "without a manuscript in hand"),
-    ("A narrower read-only question folds into the broader one that needs its answer:",
-     "\"which sections are approved\" is answered inside \"where does this manuscript stand\", so it has no "
-     "skill of its own"))
+    ("\"Which sections are approved\" is answered inside \"where does this manuscript stand\", so it has no "
+     "skill of its own:",
+     "A narrow question that someone wants answered on its own is judged by the criterion, not by this point"))
 READINGS_START = "Three readings of the criterion were used to draw up the table of skills that the owner adopted"
 READINGS_DISCLAIMER = "the readings were not ruled on one by one"
 READING_MARKERS = ("an operation that runs only as part of carrying out another request",
-                   "saying what the next step is and carrying it out",
+                   "asking what to do next and asking to have it done",
                    "the same request about another object")
 ITEM_2_READING = "this is a reading of item 2, not a separate ruling"
-SPLIT_REQUIRED = ("A skill that a split creates is named by the convention the plugin already has",
+SPLIT_REQUIRED = ("In an existing plugin that keeps its names, a skill that a split creates is named by the convention "
+                  "the plugin already has",
                   "the skill that keeps the narrowed work may keep its name",
-                  "when a split comes with a renaming, item 5 governs the renaming")
+                  "when a split comes with a renaming, item 5 governs the renaming",
+                  "a skill that lives elsewhere (in a new plugin, in one renamed as a whole, or outside any plugin) "
+                  "follows the paragraph before item 1")
+ITEM_2_BATCH = ("Item 2 lists `batch` among the mode words of orchestration skills, and the adopted table nevertheless "
+                "put annotating in batches inside the annotating skill")
+ORCHESTRATION = "An orchestration skill answers one request, such as \"run the next steps for me\", and may call several actions"
 SPLIT_FORBIDDEN = ("a split changes names", "renamed together, not one at a time", "regrouped and renamed")
 AUTHOR_ET_AL = r"\b([A-Z][A-Za-z'’-]+) et al\."
 AUTHOR_YEAR = r"\b([A-Z][A-Za-z'’-]+)(?: (?:and|&) [A-Z][A-Za-z'’-]+)?,? \(?(\d{4})(?![\d-])"
@@ -346,8 +361,7 @@ def item_10_structure_problems(block_lines):
         problems += [f"the readings lack {need!r}" for need in ("First,", "Second,", "Third,", *READING_MARKERS)
                      if need.lower() not in text.lower()]
     joined = " ".join(" ".join(block_lines).split())
-    if ITEM_2_READING not in joined:
-        problems.append(f"item 10 lacks {ITEM_2_READING!r}")
+    problems += [f"item 10 lacks {need!r}" for need in (ITEM_2_READING, ITEM_2_BATCH, ORCHESTRATION) if need not in joined]
     problems += [f"item 10 lacks {need!r}" for need in SPLIT_REQUIRED if need not in joined]
     problems += [f"item 10 says {bad!r}" for bad in SPLIT_FORBIDDEN if bad.lower() in joined.lower()]
     return problems
@@ -576,9 +590,11 @@ def item_10_mutations(block):
         assert old in block[i], old
         return block[:i] + [block[i].replace(old, new)] + block[i + 1:]
 
-    split_old = ("A skill that a split creates is named by the convention the plugin already has, and the skill that "
-                 "keeps the narrowed work may keep its name; when a split comes with a renaming, item 5 governs the "
-                 "renaming.")
+    split_old = ("In an existing plugin that keeps its names, a skill that a split creates is named by the convention "
+                 "the plugin already has, and the skill that keeps the narrowed work may keep its name; when a split "
+                 "comes with a renaming, item 5 governs the renaming; a skill that lives elsewhere (in a new plugin, "
+                 "in one renamed as a whole, or outside any plugin) follows the paragraph before item 1: \"Where a "
+                 "skill lives decides which of these rules apply.\"")
     split_line = next(i for i, line in enumerate(block) if split_old in line)
     item_2_line = next(i for i, line in enumerate(block) if ITEM_2_READING in line)
     return {
@@ -598,6 +614,13 @@ def item_10_mutations(block):
             "\"fix these findings\" asks for the changes. ", ""),
         "(g) remove the disclaimer of the readings": replaced(
             readings, " The owner adopted the table, that is, its rows; the readings were not ruled on one by one.", ""),
+        "(h) remove the sentence on `batch` in item 2": replaced(
+            item_2_line, " Item 2 lists `batch` among the mode words of orchestration skills, and the adopted table "
+            "nevertheless put annotating in batches inside the annotating skill; the records do not say how the two sit "
+            "together in general.", ""),
+        "(i) say an orchestration skill runs several actions by design": replaced(
+            item_2_line, "An orchestration skill answers one request, such as \"run the next steps for me\", and may call "
+            "several actions to do so;", "An orchestration skill runs several actions by design;"),
     }
 
 
