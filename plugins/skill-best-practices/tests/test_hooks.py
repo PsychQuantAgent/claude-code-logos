@@ -279,7 +279,7 @@ ITEM_10_PHRASES = ("judged by what the user wants done, from the person's point 
                    "whether that division serves the people who use the plugin has not been observed",
                    "PsychQuantAgent/claude-code-logos#45",
                    "PsychQuantHsu/propositions-projects#165")
-ITEM_10_ABSENT = ("different results are different actions",  # earlier wordings and wrong claims this check rejects
+ITEM_10_ABSENT = ("different results are different actions",  # specific earlier phrases, not a general attribution check
                   "a preview that a running skill gives",
                   "guidance or persona kinds",
                   "were used to draw up",
@@ -311,7 +311,7 @@ ABSENT_CHECK_CASES = (  # (text appended to item 10, the phrase of ITEM_10_ABSEN
      "Other rows of the adopted table show"),
     (" The coordinator drew up that table.", "The coordinator"),
     (" The other rows are the coordinator's readings.", "the coordinator"))
-AUDIT_ONE_ACTION =("does the skill do one kind of action, one thing a person would ask for, "
+AUDIT_ONE_ACTION = ("does the skill do one kind of action, one thing a person would ask for, "
                     "where a step the person wants done in its own right counts as one and, by item 10's first reading, "
                     "a check that only serves another request does not")
 AUDIT_ABSENT = "does not, by the reading in item 10"
@@ -1354,7 +1354,7 @@ class SkillWritingReminder(unittest.TestCase):
                 if expected is None:
                     self.assertEqual(found, [], "accurate wording about the names table is not rejected")
                 else:
-                    self.assertIn(expected, found)
+                    self.assertEqual(found, [expected])
 
     # spec-example: skill-writing-reminder / a fence closes only at its own closing line
     def test_a_fence_closes_only_at_its_own_closing_line(self):
