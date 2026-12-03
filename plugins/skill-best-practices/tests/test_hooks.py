@@ -279,7 +279,7 @@ ITEM_10_PHRASES = ("judged by what the user wants done, from the person's point 
                    "whether that division serves the people who use the plugin has not been observed",
                    "PsychQuantAgent/claude-code-logos#45",
                    "PsychQuantHsu/propositions-projects#165")
-ITEM_10_ABSENT = ("different results are different actions",  # specific earlier phrases, not a general attribution check
+ITEM_10_ABSENT = ("different results are different actions",  # fixed phrases matched literally, not a general attribution check
                   "a preview that a running skill gives",
                   "guidance or persona kinds",
                   "were used to draw up",
