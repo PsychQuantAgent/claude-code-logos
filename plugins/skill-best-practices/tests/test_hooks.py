@@ -230,17 +230,33 @@ ITEM_10_PHRASES = ("judged by what the user wants done, from the person's point 
                    "One way to apply it adapts the sentence of item 6",
                    "as an end in its own right and not as something produced along the way",
                    "The same result asked for in different words is one action",
+                   "results of different kinds are different actions even when the words are close",
+                   "a result of the same kind about another object, or about more of it, is taken up in the third "
+                   "reading below",
                    "Only these six; do not extend the list by similarity, and judge any other case by the criterion itself",
-                   "The owner ruled that a step that prepares for another counts as an action of its own, judged from "
-                   "the person's point of view; here the person asks to have the record set up, and that is what makes it one",
+                   "The owner ruled on this case, the example in the question put to the owner: setting up the record, "
+                   "which splitting into claims then fills, counts as an action of its own, judged from the person's "
+                   "point of view. By the criterion, what the user wants done, a step is an action of its own when the "
+                   "person wants it done in its own right, not because it runs before another: here the person asks to "
+                   "have the record set up, and that is what makes it one",
                    "A check that runs only as part of carrying out another request is taken up in the readings below",
                    "What decides is whether findings or a changed text were asked for.",
-                   "The owner ruled the first two in general terms; the other four were ruled for cases of one plugin",
-                   "the readings were not ruled on one by one",
+                   "The owner ruled the first on the case it gives and the second in general terms; the other four were "
+                   "ruled for cases of one plugin",
+                   "Three readings of the criterion describe how it was applied in the division table of the worked case",
+                   "The coordinator drew up that table, one row for each skill of the plan, worded as the thing a person "
+                   "would ask for, eighteen in all, and marked the rows the owner decided; the other rows are the "
+                   "coordinator's readings, which the owner saw in draft without objecting and did not rule on one by one",
+                   "A second table, the names table, gives each row its skill name; the owner accepted it with the words "
+                   "「名稱照這張表」 (\"names as in this table\"), but that acceptance is not a ruling on the division "
+                   "table's readings, and the readings below were not ruled on one by one",
                    "is not a separate skill; the skills that need it may share it as a script or an agent",
-                   "This does not make a preview that a running skill gives into a separate action",
+                   "A preview given only as part of carrying out the request to run the next steps is not a separate "
+                   "action",
                    "and the row for annotating includes annotating in batches",
-                   "Other rows of the adopted table show the criterion without a reading of their own",
+                   "The division table also holds three further applications of the criterion, two separations and one "
+                   "grouping",
+                   "which are the coordinator's readings, seen in draft without objection and not ruled on one by one",
                    "two of the five kinds in item 2",
                    "this is a reading of item 2, not a separate ruling",
                    "a query that a skill makes for its own use does not count; this is a reading of item 2, not a separate ruling",
@@ -255,16 +271,31 @@ ITEM_10_PHRASES = ("judged by what the user wants done, from the person's point 
                    "and no exception for a crowded listing has been adopted either; the tradeoff is open",
                    "When an object should become a plugin of its own",
                    "it is a case, not a rule",
-                   "The worked case had no skill of the guidance or persona kinds; how this item applies to them was not "
-                   "taken up",
+                   "None of the eighteen entries of the adopted plan is identified as a skill of item 2's norms and "
+                   "personas kind; how this item applies to skills of that kind was not taken up",
                    "no study was read for this item, and it rests on a decision, not on research",
                    "an adopted plan of eighteen skills",
                    "whether that division serves the people who use the plugin has not been observed",
                    "PsychQuantAgent/claude-code-logos#45",
                    "PsychQuantHsu/propositions-projects#165")
+ITEM_10_ABSENT = ("different results are different actions",  # earlier wordings this check rejects
+                  "a preview that a running skill gives",
+                  "guidance or persona kinds",
+                  "were used to draw up",
+                  "Which sections are approved",
+                  "whichever kind of file",
+                  "what the next sentence is to do",
+                  "The owner ruled the first two in general terms",
+                  "The owner ruled that a step that prepares for another",
+                  "The owner adopted the table",
+                  "adopted table",
+                  "without one of these readings",
+                  "adopted with it",
+                  "The worked case had no skill")
 AUDIT_ONE_ACTION = ("does the skill do one kind of action, one thing a person would ask for, "
-                    "where a step the person wants done in its own right counts as one and a check that only serves "
-                    "another request does not, by the reading in item 10")
+                    "where a step the person wants done in its own right counts as one and, by item 10's first reading, "
+                    "a check that only serves another request does not")
+AUDIT_ABSENT = "does not, by the reading in item 10"
 RULE_5_ONE_ACTION_PHRASES = ("A skill does one kind of action, judged from the person's side by what they want done",
                              "operations a person asks for as different things go into different skills",
                              "a step the person wants done in its own right is an action of its own even when another "
@@ -290,25 +321,54 @@ SETTLED_CASES = (  # (how the bullet starts, the example it keeps), in order
     ("Making an outline and revising one are two actions;",
      "making it from an existing manuscript and making it from nothing are one: the same request, with or "
      "without a manuscript in hand"),
-    ("\"Which sections are approved\" is answered inside \"where does this manuscript stand\", so it has no "
+    ("\"Which outlines have been approved\" is answered inside \"where does this manuscript stand\", so it has no "
      "skill of its own:",
      "A narrow question that someone wants answered on its own is judged by the criterion, not by this point"))
-READINGS_START = "Three readings of the criterion were used to draw up the table of skills that the owner adopted"
-READINGS_DISCLAIMER = "the readings were not ruled on one by one"
+PREREQUISITE_RULING = ("The owner ruled on this case, the example in the question put to the owner: setting up the "
+                       "record, which splitting into claims then fills, counts as an action of its own, judged from the "
+                       "person's point of view")  # the ruling on the setup case; must stay in the first point
+PREREQUISITE_LIMIT = ("By the criterion, what the user wants done, a step is an action of its own when the person wants it "
+                      "done in its own right, not because it runs before another")  # must stay in the first point
+READINGS_START = "Three readings of the criterion describe how it was applied in the division table of the worked case"
+READINGS_TABLES = ("The coordinator drew up that table, one row for each skill of the plan, worded as the thing a person "
+                   "would ask for, eighteen in all, and marked the rows the owner decided; the other rows are the "
+                   "coordinator's readings, which the owner saw in draft without objecting and did not rule on one by one",
+                   "A second table, the names table, gives each row its skill name; the owner accepted it with the "
+                   "words 「名稱照這張表」 (\"names as in this table\")")  # the two tables, named apart
+READINGS_DISCLAIMER = ("but that acceptance is not a ruling on the division table's readings, and the readings below were "
+                       "not ruled on one by one")
 READING_MARKERS = ("an operation that runs only as part of carrying out another request",
                    "asking what to do next and asking to have it done",
                    "the same request about another object")
+THIRD_READING = ("Third, the same request about another object, or about more of it, is the same action: in the division "
+                 "table one skill reviews a section of the manuscript or its outline item by item, and the row for "
+                 "annotating includes annotating in batches.")  # the whole third reading, up to its period
+OTHER_ROWS = ("The division table also holds three further applications of the criterion, two separations and one "
+              "grouping",
+              "which are the coordinator's readings, seen in draft without objection and not ruled on one by one",
+              "approving an outline has a skill of its own, apart from revising it",
+              "saying how the sentences of a paragraph connect and saying what to write in the next sentence are two "
+              "skills",
+              "and one skill answers whether the files are broken, for the ledger, the structure, the outline and the "
+              "verification records, including the check of the direction of references"
+              )  # in the paragraph of readings, after THIRD_READING, each at the scope of its row
+ROWS_OFF_RECORD = ("whichever kind of file",  # a broader scope than the files row
+                   "what the next sentence is to do")  # a different request from the next-sentence row
 ITEM_2_READING = "this is a reading of item 2, not a separate ruling"
 SPLIT_REQUIRED = ("In an existing plugin that keeps its names, a skill that a split creates is named by the convention "
-                  "the plugin already has",
+                  "the plugin already has, as item 5 asks of a new skill",
                   "the skill that keeps the narrowed work may keep its name",
-                  "when a split comes with a renaming, item 5 governs the renaming",
+                  "when a split comes with a renaming of the plugin's skill names, item 5's renaming provision governs "
+                  "that renaming, so they are renamed as a whole",
                   "a skill that lives elsewhere (in a new plugin, in one renamed as a whole, or outside any plugin) "
                   "follows the paragraph before item 1")
-ITEM_2_BATCH = ("Item 2 lists `batch` among the mode words of orchestration skills, and the adopted table nevertheless "
-                "put annotating in batches inside the annotating skill")
+ITEM_2_BATCH = ("Item 2 lists `batch` among the mode words of orchestration skills and says that when one pipeline can "
+                "run in more than one way, each way gets its own mode word, while the division table put annotating in "
+                "batches inside the annotating skill; whether annotating in batches is such a way of running a pipeline "
+                "is not recorded, and the records do not say how the two sit together in general.")  # to its period
 ORCHESTRATION = "An orchestration skill answers one request, such as \"run the next steps for me\", and may call several actions"
-SPLIT_FORBIDDEN = ("a split changes names", "renamed together, not one at a time", "regrouped and renamed")
+SPLIT_FORBIDDEN = ("a split changes names", "renamed together, not one at a time", "regrouped and renamed",
+                   "item 5 governs the renaming")
 AUTHOR_ET_AL = r"\b([A-Z][A-Za-z'’-]+) et al\."
 AUTHOR_YEAR = r"\b([A-Z][A-Za-z'’-]+)(?: (?:and|&) [A-Z][A-Za-z'’-]+)?,? \(?(\d{4})(?![\d-])"
 CITED_YEAR = r"(?<![\d#/-])(\d{4})(?![\d-])"
@@ -328,8 +388,15 @@ def item_10_lines(section_lines):
 
 def item_10_structure_problems(block_lines):
     """How item 10 departs from its structure: six settled cases in one list after the line that introduces them,
-    each starting as pinned and keeping its example; no reading in that list; the paragraph of readings after the
-    list, with its disclaimer and all three readings; the item 2 sign stated as a reading; the split clause."""
+    each starting as pinned and keeping its example, the first keeping its ruling on the setup case and the limit
+    the criterion sets; no reading in that list; the paragraph of readings after the list, naming the division table
+    apart from the names table, with its disclaimer, all three readings and, after the whole third reading, the two
+    separations and the grouping at the scope of their rows; the item 2 sign stated as a reading, with the whole
+    sentence on `batch` up to its period; the split clause.
+
+    A line is a case when its first characters other than white space are "- ", white space being what
+    `str.lstrip()` removes, as the specification's Example on other indentation says: a tab, U+00A0, U+2003 and
+    U+3000 count as well as spaces."""
     problems = []
     intro = [i for i, line in enumerate(block_lines) if SETTLED_INTRO in line]
     if len(intro) != 1:
@@ -349,6 +416,9 @@ def item_10_structure_problems(block_lines):
                 problems.append(f"case {k + 1} lacks its example {example[:40]!r}")
         problems += [f"case {k + 1} holds the reading {marker!r}" for marker in READING_MARKERS
                      if marker.lower() in text.lower()]
+    if bullets:
+        problems += [f"case 1 lacks {need[:40]!r}" for need in (PREREQUISITE_RULING, PREREQUISITE_LIMIT)
+                     if need not in block_lines[bullets[0]]]
     readings = [i for i, line in enumerate(block_lines) if line.strip().startswith(READINGS_START)]
     if len(readings) != 1:
         problems.append(f"{len(readings)} paragraphs of readings")
@@ -356,10 +426,15 @@ def item_10_structure_problems(block_lines):
         text = block_lines[readings[0]]
         if bullets and readings[0] < bullets[-1]:
             problems.append("the readings come before the end of the settled list")
-        if READINGS_DISCLAIMER not in text:
-            problems.append(f"the readings lack {READINGS_DISCLAIMER!r}")
+        problems += [f"the readings lack {need!r}" for need in (*READINGS_TABLES, READINGS_DISCLAIMER, THIRD_READING)
+                     if need not in text]
         problems += [f"the readings lack {need!r}" for need in ("First,", "Second,", "Third,", *READING_MARKERS)
                      if need.lower() not in text.lower()]
+        after_third = text.split(THIRD_READING, 1)[1] if THIRD_READING in text else ""
+        problems += [f"the readings lack, after the third reading, {need!r}" for need in OTHER_ROWS
+                     if need not in after_third]
+        problems += [f"the readings state a row otherwise than its record: {bad!r}" for bad in ROWS_OFF_RECORD
+                     if bad in text]
     joined = " ".join(" ".join(block_lines).split())
     problems += [f"item 10 lacks {need!r}" for need in (ITEM_2_READING, ITEM_2_BATCH, ORCHESTRATION) if need not in joined]
     problems += [f"item 10 lacks {need!r}" for need in SPLIT_REQUIRED if need not in joined]
@@ -591,12 +666,21 @@ def item_10_mutations(block):
         return block[:i] + [block[i].replace(old, new)] + block[i + 1:]
 
     split_old = ("In an existing plugin that keeps its names, a skill that a split creates is named by the convention "
-                 "the plugin already has, and the skill that keeps the narrowed work may keep its name; when a split "
-                 "comes with a renaming, item 5 governs the renaming; a skill that lives elsewhere (in a new plugin, "
-                 "in one renamed as a whole, or outside any plugin) follows the paragraph before item 1: \"Where a "
-                 "skill lives decides which of these rules apply.\"")
+                 "the plugin already has, as item 5 asks of a new skill, and the skill that keeps the narrowed work may "
+                 "keep its name; when a split comes with a renaming of the plugin's skill names, item 5's renaming "
+                 "provision governs that renaming, so they are renamed as a whole; a skill that lives elsewhere (in a "
+                 "new plugin, in one renamed as a whole, or outside any plugin) follows the paragraph before item 1: "
+                 "\"Where a skill lives decides which of these rules apply.\"")
     split_line = next(i for i, line in enumerate(block) if split_old in line)
     item_2_line = next(i for i, line in enumerate(block) if ITEM_2_READING in line)
+    names_sentence = (" " + READINGS_TABLES[1] + ", " + READINGS_DISCLAIMER + ".")
+
+    def files_row_before_the_third_reading():
+        line, tail = block[readings], "; " + OTHER_ROWS[4] + "."
+        assert line.endswith(tail) and line.count("Third, ") == 1, "the files row is not where the mutation expects it"
+        line = line[:-len(tail)] + "."
+        return block[:readings] + [line.replace("Third, ", "Third, " + OTHER_ROWS[4] + "; ")] + block[readings + 1:]
+
     return {
         "(a) remove one case": block[:bullets[2]] + block[bullets[2] + 1:],
         "(b) add a seventh case": block[:bullets[-1] + 1]
@@ -612,15 +696,42 @@ def item_10_mutations(block):
         "(f) remove the example of a case": replaced(
             bullets[1], "\"Go through this section item by item and record what you find\" asks for the findings; "
             "\"fix these findings\" asks for the changes. ", ""),
-        "(g) remove the disclaimer of the readings": replaced(
-            readings, " The owner adopted the table, that is, its rows; the readings were not ruled on one by one.", ""),
-        "(h) remove the sentence on `batch` in item 2": replaced(
-            item_2_line, " Item 2 lists `batch` among the mode words of orchestration skills, and the adopted table "
-            "nevertheless put annotating in batches inside the annotating skill; the records do not say how the two sit "
-            "together in general.", ""),
+        "(g) remove the disclaimer of the readings": replaced(readings, ", " + READINGS_DISCLAIMER + ".", "."),
+        "(h) remove item 10's sentence that sets item 2's `batch` beside the division table": replaced(
+            item_2_line, " " + ITEM_2_BATCH, ""),
         "(i) say an orchestration skill runs several actions by design": replaced(
             item_2_line, "An orchestration skill answers one request, such as \"run the next steps for me\", and may call "
             "several actions to do so;", "An orchestration skill runs several actions by design;"),
+        "(j) remove the clause that the records do not say how the two sit together in general": replaced(
+            item_2_line, ", and the records do not say how the two sit together in general.", "."),
+        "(k) state the files row for any kind of file": replaced(
+            readings, OTHER_ROWS[4] + ".", "and one skill checks that the files are well formed, whichever kind of file."),
+        "(l) state the next-sentence row as a different request": replaced(
+            readings, "saying what to write in the next sentence", "saying what the next sentence is to do"),
+        "(m) remove the disclaimer of the separations and the grouping": replaced(
+            readings, ", which are the coordinator's readings, seen in draft without objection and not ruled on one by "
+            "one:", ":"),
+        "(n) remove the limit of the first point's ruling": replaced(
+            bullets[0], " " + PREREQUISITE_LIMIT + ": here", " Here"),
+        "(o) restore the item 5 clause of the earlier text": replaced(
+            split_line, "when a split comes with a renaming of the plugin's skill names, item 5's renaming provision "
+            "governs that renaming, so they are renamed as a whole;", "when a split comes with a renaming, item 5 "
+            "governs the renaming;"),
+        "(p) name sections again in the sixth point": replaced(
+            bullets[5], "\"Which outlines have been approved\"", "\"Which sections are approved\""),
+        "(q) state the readings as a drafting history": replaced(
+            readings, "Three readings of the criterion describe how it was applied in the division table",
+            "Three readings of the criterion were used to draw up the division table"),
+        "(r) append a conclusion to the sentence on `batch`": replaced(
+            item_2_line, "how the two sit together in general.",
+            "how the two sit together in general; in this case item 2 requires a separate `batch` mode."),
+        "(s) put the files row between \"Third,\" and the third reading": files_row_before_the_third_reading(),
+        "(t) restore the sentence that the owner adopted the table": replaced(
+            readings, names_sentence, " The owner adopted the table, that is, its rows; the readings were not ruled on "
+            "one by one."),
+        "(u) state the first point's ruling for every step that prepares for another": replaced(
+            bullets[0], PREREQUISITE_RULING, "The owner ruled that a step that prepares for another counts as an action "
+            "of its own, judged from the person's point of view"),
     }
 
 
@@ -1191,9 +1302,13 @@ class SkillWritingReminder(unittest.TestCase):
         for phrase in ITEM_10_PHRASES:
             with self.subTest(where="item 10", phrase=phrase):
                 self.assertIn(phrase, block)
+        for phrase in ITEM_10_ABSENT:
+            with self.subTest(where="item 10, absent", phrase=phrase):
+                self.assertNotIn(phrase, block)
         audit = audit_question_9(text.splitlines())
         self.assertEqual(len(audit), 1, "there must be exactly one audit question numbered 9")
         self.assertIn(AUDIT_ONE_ACTION, audit[0])
+        self.assertNotIn(AUDIT_ABSENT, audit[0], "the reading qualifies the check clause only")
         self.assertTrue(audit[0].rstrip().endswith("? (Practice 9)"))
         item = " ".join(self.rule_5().split())
         for phrase in RULE_5_ONE_ACTION_PHRASES:
@@ -1264,6 +1379,18 @@ class PracticeLists(unittest.TestCase):
         for name, changed in item_10_mutations(block).items():
             with self.subTest(mutation=name):
                 self.assertNotEqual(item_10_structure_problems(changed), [])
+
+    # spec-example: skill-writing-reminder / a settled case indented with other white space is still counted
+    def test_item_10_counts_a_case_indented_with_other_white_space(self):
+        block = item_10_lines(practice_9_section(self.SKILL.read_text(encoding="utf-8")).splitlines())
+        third = [i for i, line in enumerate(block) if line.lstrip(" ").startswith("- ")][2]
+        for indent in ("\t", "  \t", " ", "　"):
+            with self.subTest(indent=repr(indent)):
+                changed = block[:third] + [indent + block[third].lstrip(" ")] + block[third + 1:]
+                self.assertEqual(item_10_structure_problems(changed), [])
+        # U+2003 EM SPACE is none of the four above: a check that strips only those would count one case fewer
+        changed = block[:third] + ["\u2003" + block[third].lstrip(" ")] + block[third + 1:]
+        self.assertEqual(item_10_structure_problems(changed), [], "U+2003 is white space as str.lstrip() reads it")
 
     # spec-example: skill-writing-reminder / item 10 cites research only from the Sources list
     def test_item_10_cites_research_only_from_the_sources_list(self):
