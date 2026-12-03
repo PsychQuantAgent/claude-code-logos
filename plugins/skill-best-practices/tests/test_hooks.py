@@ -279,7 +279,7 @@ ITEM_10_PHRASES = ("judged by what the user wants done, from the person's point 
                    "whether that division serves the people who use the plugin has not been observed",
                    "PsychQuantAgent/claude-code-logos#45",
                    "PsychQuantHsu/propositions-projects#165")
-ITEM_10_ABSENT = ("different results are different actions",  # earlier wordings this check rejects
+ITEM_10_ABSENT = ("different results are different actions",  # earlier wordings and wrong claims this check rejects
                   "a preview that a running skill gives",
                   "guidance or persona kinds",
                   "were used to draw up",
@@ -370,9 +370,9 @@ OTHER_ROWS = ("The division table also holds three further applications of the c
               "saying how the sentences of a paragraph connect and saying what to write in the next sentence are two "
               "skills",
               "and one skill answers whether the files are broken, for the ledger, the structure, the outline and the "
-              "verification records, including the check that the records call 「引用方向」 (\"direction of "
-              "references\") without saying which references it checks or which way those references must "
-              "point"
+              "verification records, including the check that the records of the worked case call 「引用方向」 "
+              "(\"direction of references\") without saying which references it checks or which way those "
+              "references must point"
               )  # in the paragraph of readings, after THIRD_READING, each at the scope of its row
 ROWS_OFF_RECORD = ("whichever kind of file",  # a broader scope than the files row
                    "what the next sentence is to do")  # a different request from the next-sentence row
