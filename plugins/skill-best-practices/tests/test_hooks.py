@@ -244,10 +244,10 @@ ITEM_10_PHRASES = ("judged by what the user wants done, from the person's point 
                    "The owner ruled the first on the case it gives and the second in general terms; the other four were "
                    "ruled for cases of one plugin",
                    "Three readings of the criterion describe how it was applied in the division table of the worked case",
-                   "The drafter of the plan (whoever drew up the plan that was put to the owner) wrote that table, one row "
-                   "for each skill of the plan, worded as the thing a person would ask for, eighteen in all, and marked the "
-                   "rows the owner decided; the other rows are the drafter's readings, which the owner saw in draft without "
-                   "objecting and did not rule on one by one",
+                   "The person who drafted the plan that was put to the owner wrote that table, one row for each skill of "
+                   "the plan, worded as the thing a person would ask for, eighteen in all, and marked the rows the owner "
+                   "decided; the other rows are the drafter's readings, which the owner saw in draft without objecting and "
+                   "did not rule on one by one",
                    "A second table, the names table, gives each row its skill name; the owner accepted it with the words "
                    "「名稱照這張表」 (\"names as in this table\"), but that acceptance is not a ruling on the division "
                    "table's readings, and the readings below were not ruled on one by one",
@@ -279,7 +279,7 @@ ITEM_10_PHRASES = ("judged by what the user wants done, from the person's point 
                    "whether that division serves the people who use the plugin has not been observed",
                    "PsychQuantAgent/claude-code-logos#45",
                    "PsychQuantHsu/propositions-projects#165")
-ITEM_10_ABSENT = ("different results are different actions",  # specific earlier phrases, not a general attribution check
+ITEM_10_ABSENT = ("different results are different actions",  # fixed phrases matched literally, not a general attribution check
                   "a preview that a running skill gives",
                   "guidance or persona kinds",
                   "were used to draw up",
@@ -295,6 +295,7 @@ ITEM_10_ABSENT = ("different results are different actions",  # specific earlier
                   "Other rows of the adopted table show",
                   "The coordinator",
                   "the coordinator",
+                  "The drafter of the plan (whoever drew up the plan that was put to the owner)",
                   "without one of these readings",
                   "adopted with it",
                   "The worked case had no skill")
@@ -310,7 +311,13 @@ ABSENT_CHECK_CASES = (  # (text appended to item 10, the phrase of ITEM_10_ABSEN
     (" Other rows of the adopted table show the criterion without a reading of their own.",
      "Other rows of the adopted table show"),
     (" The coordinator drew up that table.", "The coordinator"),
-    (" The other rows are the coordinator's readings.", "the coordinator"))
+    (" The other rows are the coordinator's readings.", "the coordinator"),
+    (" The drafter of the plan (whoever drew up the plan that was put to the owner) wrote that table.",
+     "The drafter of the plan (whoever drew up the plan that was put to the owner)"),
+    # accurate, and reported all the same: the wordings are matched as literal text
+    (" The record does not say that the owner adopted the division table.", "adopted the division table"),
+    # wrong, and not reported: the claim is in words that are not on the list
+    (" The owner approved every row of the division table.", None))
 AUDIT_ONE_ACTION = ("does the skill do one kind of action, one thing a person would ask for, "
                     "where a step the person wants done in its own right counts as one and, by item 10's first reading, "
                     "a check that only serves another request does not")
@@ -349,10 +356,10 @@ PREREQUISITE_RULING = ("The owner ruled on this case, the example in the questio
 PREREQUISITE_LIMIT = ("By the criterion, what the user wants done, a step is an action of its own when the person wants it "
                       "done in its own right, not because it runs before another")  # must stay in the first point
 READINGS_START = "Three readings of the criterion describe how it was applied in the division table of the worked case"
-READINGS_TABLES = ("The drafter of the plan (whoever drew up the plan that was put to the owner) wrote that table, one row "
-                   "for each skill of the plan, worded as the thing a person would ask for, eighteen in all, and marked the "
-                   "rows the owner decided; the other rows are the drafter's readings, which the owner saw in draft without "
-                   "objecting and did not rule on one by one",
+READINGS_TABLES = ("The person who drafted the plan that was put to the owner wrote that table, one row for each skill of "
+                   "the plan, worded as the thing a person would ask for, eighteen in all, and marked the rows the owner "
+                   "decided; the other rows are the drafter's readings, which the owner saw in draft without objecting and "
+                   "did not rule on one by one",
                    "A second table, the names table, gives each row its skill name; the owner accepted it with the "
                    "words 「名稱照這張表」 (\"names as in this table\")")  # the two tables, named apart
 READINGS_DISCLAIMER = ("but that acceptance is not a ruling on the division table's readings, and the readings below were "
@@ -370,9 +377,9 @@ OTHER_ROWS = ("The division table also holds three further applications of the c
               "saying how the sentences of a paragraph connect and saying what to write in the next sentence are two "
               "skills",
               "and one skill answers whether the files are broken, for the ledger, the structure, the outline and the "
-              "verification records, including the check that the records of the worked case call 「引用方向」 "
-              "(\"direction of references\") without saying which references it checks or which way those "
-              "references must point"
+              "verification records, including a check the worked-case records call 「引用方向」 (\"direction of "
+              "references\"). Those worked-case records do not say which references that check covers or which way "
+              "they must point"
               )  # in the paragraph of readings, after THIRD_READING, each at the scope of its row
 ROWS_OFF_RECORD = ("whichever kind of file",  # a broader scope than the files row
                    "what the next sentence is to do")  # a different request from the next-sentence row
@@ -1343,8 +1350,8 @@ class SkillWritingReminder(unittest.TestCase):
                 self.assertIn(phrase, item)
         self.assertEqual(rule_5_scope_violations(item), [], "the one-action sentence names no shape or prefix")
 
-    # spec-example: skill-writing-reminder / the rejected wordings leave accurate wording about the names table alone
-    def test_item_10_rejected_wordings_leave_accurate_wording_about_the_names_table_alone(self):
+    # spec-example: skill-writing-reminder / what the rejected wordings report for an appended sentence
+    def test_item_10_what_the_rejected_wordings_report_for_an_appended_sentence(self):
         text = (PLUGIN / "skills" / "skill-best-practices" / "SKILL.md").read_text(encoding="utf-8")
         lines = practice_9_section(text).splitlines()
         block = item_block(lines, numbered_lines_outside_fences(lines, 10)[0])
@@ -1352,7 +1359,7 @@ class SkillWritingReminder(unittest.TestCase):
             with self.subTest(appended=appended):
                 found = item_10_absent_brought_in(block, appended)
                 if expected is None:
-                    self.assertEqual(found, [], "accurate wording about the names table is not rejected")
+                    self.assertEqual(found, [], "the appended sentence brings in none of the rejected wordings")
                 else:
                     self.assertEqual(found, [expected])
 
