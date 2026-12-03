@@ -16,6 +16,17 @@ LITERAL_MATCHING = ("The rejected wordings are fixed phrases matched as literal 
                     "one of them is reported all the same and has to be reworded.")
 
 
+# The first sentence of that paragraph: a rewrite that the checks of rejected wordings and of research
+# citations report is covered by an executable check, so the sentence excepts it. Without the exception the
+# sentence contradicts the Examples of the same specification in which an appended citation, or an appended
+# rejected wording, is reported.
+NOT_COVERED = ("No executable check covers a rewrite of item 10, the audit question or rule 5 that keeps every "
+               "pinned phrase and the checked structure and that neither the check of rejected wordings nor the "
+               "check of research citations reports, nor whether each sentence of item 10 is traced to #45, #165 "
+               "or the rest of Practice 9, nor a research citation written in a form the citation check does not "
+               "recognise; review covers these.")
+
+
 def requirement_lines(text: str, heading: str) -> list[str]:
     """The lines of the requirement under `heading`, up to the next requirement heading."""
     lines = text.splitlines()
@@ -31,3 +42,12 @@ def test_the_specification_says_the_rejected_wordings_are_matched_as_literal_tex
     paragraphs = [line for line in lines if line.startswith(PARAGRAPH_START)]
     assert len(paragraphs) == 1, f"{len(paragraphs)} lines start with {PARAGRAPH_START!r}"
     assert "; review covers these. " + LITERAL_MATCHING in paragraphs[0], paragraphs[0]
+
+
+
+# Requirement "Practice 9 says one skill does one kind of action": what no executable check covers
+def test_the_specification_excepts_rewrites_that_the_two_text_checks_report() -> None:
+    lines = requirement_lines(SPEC.read_text(encoding="utf-8"), REQUIREMENT)
+    paragraphs = [line for line in lines if line.startswith(PARAGRAPH_START)]
+    assert len(paragraphs) == 1, f"{len(paragraphs)} lines start with {PARAGRAPH_START!r}"
+    assert paragraphs[0].startswith(NOT_COVERED + " "), paragraphs[0][:400]
