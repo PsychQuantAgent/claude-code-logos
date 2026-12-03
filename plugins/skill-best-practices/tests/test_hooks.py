@@ -311,7 +311,11 @@ ABSENT_CHECK_CASES = (  # (text appended to item 10, the phrase of ITEM_10_ABSEN
     (" Other rows of the adopted table show the criterion without a reading of their own.",
      "Other rows of the adopted table show"),
     (" The coordinator drew up that table.", "The coordinator"),
-    (" The other rows are the coordinator's readings.", "the coordinator"))
+    (" The other rows are the coordinator's readings.", "the coordinator"),
+    (" The drafter of the plan (whoever drew up the plan that was put to the owner) wrote that table.",
+     "The drafter of the plan (whoever drew up the plan that was put to the owner)"),
+    # accurate, and reported all the same: the wordings are matched as literal text
+    (" The record does not say that the owner adopted the division table.", "adopted the division table"))
 AUDIT_ONE_ACTION = ("does the skill do one kind of action, one thing a person would ask for, "
                     "where a step the person wants done in its own right counts as one and, by item 10's first reading, "
                     "a check that only serves another request does not")
@@ -372,7 +376,8 @@ OTHER_ROWS = ("The division table also holds three further applications of the c
               "skills",
               "and one skill answers whether the files are broken, for the ledger, the structure, the outline and the "
               "verification records, including a check the worked-case records call 「引用方向」 (\"direction of "
-              "references\"). Those records do not say which references it checks or which way they must point"
+              "references\"). Those worked-case records do not say which references that check covers or which way "
+              "they must point"
               )  # in the paragraph of readings, after THIRD_READING, each at the scope of its row
 ROWS_OFF_RECORD = ("whichever kind of file",  # a broader scope than the files row
                    "what the next sentence is to do")  # a different request from the next-sentence row
