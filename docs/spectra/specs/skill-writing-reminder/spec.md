@@ -421,7 +421,7 @@ The audit question numbered 9 SHALL also ask whether the skill does one kind of 
 
 Rule 5 of the skill-writing reminder SHALL carry the rule as one sentence, without naming a shape, a prefix or the short name. That sentence SHALL say that a step the person wants done in its own right is an action of its own even when another step depends on it, that a check that exists only to carry out another request was kept out of the skill list in the worked case, as a reading, and that a request for findings and a request for changes are two actions; SHALL point to Practice 9 item 10 for the six settled cases, the readings used with them and what is not decided; and SHALL say that the rule rests on a decision and one worked case, not on a study.
 
-No executable check covers a rewrite of item 10, the audit question or rule 5 that keeps every pinned phrase and the checked structure, nor whether each sentence of item 10 is traced to #45, #165 or the rest of Practice 9, nor a research citation written in a form the citation check does not recognise; review covers these. The rejected wordings are earlier wordings of item 10, matched as literal text: finding none of them does not show that a sentence attributes a decision correctly, and an accurate sentence that contains one of them is reported all the same and has to be reworded.
+No executable check covers a rewrite of item 10, the audit question or rule 5 that keeps every pinned phrase and the checked structure, nor whether each sentence of item 10 is traced to #45, #165 or the rest of Practice 9, nor a research citation written in a form the citation check does not recognise; review covers these. The rejected wordings are fixed phrases matched as literal text: all but two are earlier wordings of item 10, and the other two, "adopted the division table" and "the adopted division table", never stood in item 10 and are wrong claims written down for the check. Finding none of them does not show that a sentence attributes a decision correctly, and an accurate sentence that contains one of them is reported all the same and has to be reworded.
 
 #### Scenario: Item 10, the audit question and rule 5 state the rule
 
@@ -438,11 +438,11 @@ No executable check covers a rewrite of item 10, the audit question or rule 5 th
 | the audit question line starting "9. " under "### When a skill isn't performing", outside code fences | contains "does the skill do one kind of action, one thing a person would ask for, where a step the person wants done in its own right counts as one and, by item 10's first reading, a check that only serves another request does not", does not contain "does not, by the reading in item 10", and ends with "? (Practice 9)" |
 | the rule 5 item taken from the hook's additionalContext for an Edit of /repo/skills/y/SKILL.md, whitespace collapsed | contains "A skill does one kind of action, judged from the person's side by what they want done", "operations a person asks for as different things go into different skills", "a step the person wants done in its own right is an action of its own even when another step depends on it", "a check that exists only to carry out another request was kept out of the skill list in the worked case (a reading, see item 10)", "a request for findings and a request for changes are two actions", "Practice 9 item 10 gives the six settled cases, the readings used with them and what is not decided" and "the rule rests on a decision and one worked case, not on a study"; and the rule 5 scope check reports nothing |
 
-##### Example: the rejected wordings leave accurate wording about the names table alone
+##### Example: what the rejected wordings report for an appended sentence
 
 - **GIVEN** the block of item 10 (its line and the indented lines below it), whitespace collapsed, with each text in the table below appended to its end
 - **WHEN** the phrases that the Example "item 10, the audit question and rule 5 state one action per skill" says the block contains none of are looked for, counting only a phrase found with the text appended and not found without it
-- **THEN** the phrase found is as given: accurate wording about the table of names brings in none, while each wrong claim that the owner adopted the division table, each earlier wording that called the division table adopted, and each use of the role word for whoever drew up the plan brings in the phrase given, and so does the replaced first mention of the person who drafted the plan; an accurate sentence that contains a rejected wording brings in that wording all the same, because the wordings are matched as literal text
+- **THEN** the phrase found for each appended text is the one the table gives, or none where the table gives none; an accurate sentence that contains a rejected wording brings in that wording all the same, and a wrong claim in words that are not on the list brings in nothing
 
 | Appended text | Phrase found |
 | ------------- | ------------ |
@@ -457,6 +457,7 @@ No executable check covers a rewrite of item 10, the audit question or rule 5 th
 | " The other rows are the coordinator's readings." | "the coordinator" |
 | " The drafter of the plan (whoever drew up the plan that was put to the owner) wrote that table." | "The drafter of the plan (whoever drew up the plan that was put to the owner)" |
 | " The record does not say that the owner adopted the division table." | "adopted the division table" |
+| " The owner approved every row of the division table." | none |
 
 #### Scenario: Item 10 keeps six settled cases and the readings apart
 
