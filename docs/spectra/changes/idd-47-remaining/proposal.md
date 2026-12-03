@@ -12,7 +12,7 @@ On 2026-12-03 the owner agreed that these remaining items be done in the way pro
 ## What Changes
 
 - Item 10, readings: "The drafter of the plan (whoever drew up the plan that was put to the owner) wrote that table, ...; the other rows are the drafter's readings, which the owner saw in draft without objecting and did not rule on one by one", and the further applications are "the drafter's readings, seen in draft without objection and not ruled on one by one". What the drafter wrote stays marked as readings the owner saw in draft and did not rule on one by one.
-- Item 10, the files row: "including the check that the records call 「引用方向」 ("direction of references") without saying which references it checks or which way those references must point".
+- Item 10, the files row: "including the check that the records of the worked case call 「引用方向」 ("direction of references") without saying which references it checks or which way those references must point".
 - Tests: the pins follow the new wording; the rejected wordings "adopted table" and "The owner adopted the table" are replaced by the claims themselves ("The owner adopted the table, that is, its rows", "adopted the division table", "the adopted division table") and the two earlier wordings that called the division table adopted ("the adopted table nevertheless put", "Other rows of the adopted table show"); "The coordinator" and "the coordinator" are added; a new test shows that accurate wording about the table of names brings in none of the rejected wordings while each wrong claim brings in its own.
 - Specification: the requirement and its Examples follow; a new Example lists the appended texts and the phrase each brings in; the note on where item 10 ends says "a nonblank line".
 
