@@ -244,9 +244,10 @@ ITEM_10_PHRASES = ("judged by what the user wants done, from the person's point 
                    "The owner ruled the first on the case it gives and the second in general terms; the other four were "
                    "ruled for cases of one plugin",
                    "Three readings of the criterion describe how it was applied in the division table of the worked case",
-                   "The coordinator drew up that table, one row for each skill of the plan, worded as the thing a person "
-                   "would ask for, eighteen in all, and marked the rows the owner decided; the other rows are the "
-                   "coordinator's readings, which the owner saw in draft without objecting and did not rule on one by one",
+                   "The drafter of the plan (whoever drew up the plan that was put to the owner) wrote that table, one row "
+                   "for each skill of the plan, worded as the thing a person would ask for, eighteen in all, and marked the "
+                   "rows the owner decided; the other rows are the drafter's readings, which the owner saw in draft without "
+                   "objecting and did not rule on one by one",
                    "A second table, the names table, gives each row its skill name; the owner accepted it with the words "
                    "「名稱照這張表」 (\"names as in this table\"), but that acceptance is not a ruling on the division "
                    "table's readings, and the readings below were not ruled on one by one",
@@ -256,7 +257,7 @@ ITEM_10_PHRASES = ("judged by what the user wants done, from the person's point 
                    "and the row for annotating includes annotating in batches",
                    "The division table also holds three further applications of the criterion, two separations and one "
                    "grouping",
-                   "which are the coordinator's readings, seen in draft without objection and not ruled on one by one",
+                   "which are the drafter's readings, seen in draft without objection and not ruled on one by one",
                    "two of the five kinds in item 2",
                    "this is a reading of item 2, not a separate ruling",
                    "a query that a skill makes for its own use does not count; this is a reading of item 2, not a separate ruling",
@@ -278,7 +279,7 @@ ITEM_10_PHRASES = ("judged by what the user wants done, from the person's point 
                    "whether that division serves the people who use the plugin has not been observed",
                    "PsychQuantAgent/claude-code-logos#45",
                    "PsychQuantHsu/propositions-projects#165")
-ITEM_10_ABSENT = ("different results are different actions",  # earlier wordings this check rejects
+ITEM_10_ABSENT = ("different results are different actions",  # specific earlier phrases, not a general attribution check
                   "a preview that a running skill gives",
                   "guidance or persona kinds",
                   "were used to draw up",
@@ -287,11 +288,29 @@ ITEM_10_ABSENT = ("different results are different actions",  # earlier wordings
                   "what the next sentence is to do",
                   "The owner ruled the first two in general terms",
                   "The owner ruled that a step that prepares for another",
-                  "The owner adopted the table",
-                  "adopted table",
+                  "The owner adopted the table, that is, its rows",
+                  "adopted the division table",
+                  "the adopted division table",
+                  "the adopted table nevertheless put",
+                  "Other rows of the adopted table show",
+                  "The coordinator",
+                  "the coordinator",
                   "without one of these readings",
                   "adopted with it",
                   "The worked case had no skill")
+ABSENT_CHECK_CASES = (  # (text appended to item 10, the phrase of ITEM_10_ABSENT it brings in, or None for none)
+    (" The owner adopted the table of names.", None),
+    (" In the adopted table of names each row has its skill name.", None),
+    (" The owner adopted the table, that is, its rows; the readings were not ruled on one by one.",
+     "The owner adopted the table, that is, its rows"),
+    (" The owner adopted the division table.", "adopted the division table"),
+    (" The rows of the adopted division table are rulings.", "the adopted division table"),
+    (" Item 2 lists `batch` among the mode words, and the adopted table nevertheless put annotating in batches "
+     "inside the annotating skill.", "the adopted table nevertheless put"),
+    (" Other rows of the adopted table show the criterion without a reading of their own.",
+     "Other rows of the adopted table show"),
+    (" The coordinator drew up that table.", "The coordinator"),
+    (" The other rows are the coordinator's readings.", "the coordinator"))
 AUDIT_ONE_ACTION = ("does the skill do one kind of action, one thing a person would ask for, "
                     "where a step the person wants done in its own right counts as one and, by item 10's first reading, "
                     "a check that only serves another request does not")
@@ -330,9 +349,10 @@ PREREQUISITE_RULING = ("The owner ruled on this case, the example in the questio
 PREREQUISITE_LIMIT = ("By the criterion, what the user wants done, a step is an action of its own when the person wants it "
                       "done in its own right, not because it runs before another")  # must stay in the first point
 READINGS_START = "Three readings of the criterion describe how it was applied in the division table of the worked case"
-READINGS_TABLES = ("The coordinator drew up that table, one row for each skill of the plan, worded as the thing a person "
-                   "would ask for, eighteen in all, and marked the rows the owner decided; the other rows are the "
-                   "coordinator's readings, which the owner saw in draft without objecting and did not rule on one by one",
+READINGS_TABLES = ("The drafter of the plan (whoever drew up the plan that was put to the owner) wrote that table, one row "
+                   "for each skill of the plan, worded as the thing a person would ask for, eighteen in all, and marked the "
+                   "rows the owner decided; the other rows are the drafter's readings, which the owner saw in draft without "
+                   "objecting and did not rule on one by one",
                    "A second table, the names table, gives each row its skill name; the owner accepted it with the "
                    "words 「名稱照這張表」 (\"names as in this table\")")  # the two tables, named apart
 READINGS_DISCLAIMER = ("but that acceptance is not a ruling on the division table's readings, and the readings below were "
@@ -345,12 +365,14 @@ THIRD_READING = ("Third, the same request about another object, or about more of
                  "annotating includes annotating in batches.")  # the whole third reading, up to its period
 OTHER_ROWS = ("The division table also holds three further applications of the criterion, two separations and one "
               "grouping",
-              "which are the coordinator's readings, seen in draft without objection and not ruled on one by one",
+              "which are the drafter's readings, seen in draft without objection and not ruled on one by one",
               "approving an outline has a skill of its own, apart from revising it",
               "saying how the sentences of a paragraph connect and saying what to write in the next sentence are two "
               "skills",
               "and one skill answers whether the files are broken, for the ledger, the structure, the outline and the "
-              "verification records, including the check of the direction of references"
+              "verification records, including the check that the records of the worked case call 「引用方向」 "
+              "(\"direction of references\") without saying which references it checks or which way those "
+              "references must point"
               )  # in the paragraph of readings, after THIRD_READING, each at the scope of its row
 ROWS_OFF_RECORD = ("whichever kind of file",  # a broader scope than the files row
                    "what the next sentence is to do")  # a different request from the next-sentence row
@@ -384,6 +406,11 @@ def item_10_lines(section_lines):
     tens = numbered_lines_outside_fences(section_lines, 10)
     assert len(tens) == 1, "Practice 9 must hold exactly one item 10"
     return section_lines[tens[0]:_block_end(section_lines, tens[0])]
+
+
+def item_10_absent_brought_in(block, appended):
+    """The phrases of ITEM_10_ABSENT found in `block` with `appended` added to its end and not found in `block`."""
+    return [phrase for phrase in ITEM_10_ABSENT if phrase in block + appended and phrase not in block]
 
 
 def item_10_structure_problems(block_lines):
@@ -709,7 +736,7 @@ def item_10_mutations(block):
         "(l) state the next-sentence row as a different request": replaced(
             readings, "saying what to write in the next sentence", "saying what the next sentence is to do"),
         "(m) remove the disclaimer of the separations and the grouping": replaced(
-            readings, ", which are the coordinator's readings, seen in draft without objection and not ruled on one by "
+            readings, ", which are the drafter's readings, seen in draft without objection and not ruled on one by "
             "one:", ":"),
         "(n) remove the limit of the first point's ruling": replaced(
             bullets[0], " " + PREREQUISITE_LIMIT + ": here", " Here"),
@@ -1315,6 +1342,19 @@ class SkillWritingReminder(unittest.TestCase):
             with self.subTest(where="rule 5", phrase=phrase):
                 self.assertIn(phrase, item)
         self.assertEqual(rule_5_scope_violations(item), [], "the one-action sentence names no shape or prefix")
+
+    # spec-example: skill-writing-reminder / the rejected wordings leave accurate wording about the names table alone
+    def test_item_10_rejected_wordings_leave_accurate_wording_about_the_names_table_alone(self):
+        text = (PLUGIN / "skills" / "skill-best-practices" / "SKILL.md").read_text(encoding="utf-8")
+        lines = practice_9_section(text).splitlines()
+        block = item_block(lines, numbered_lines_outside_fences(lines, 10)[0])
+        for appended, expected in ABSENT_CHECK_CASES:
+            with self.subTest(appended=appended):
+                found = item_10_absent_brought_in(block, appended)
+                if expected is None:
+                    self.assertEqual(found, [], "accurate wording about the names table is not rejected")
+                else:
+                    self.assertEqual(found, [expected])
 
     # spec-example: skill-writing-reminder / a fence closes only at its own closing line
     def test_a_fence_closes_only_at_its_own_closing_line(self):
