@@ -9,9 +9,11 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SPEC = ROOT / "docs" / "spectra" / "specs" / "skill-writing-reminder" / "spec.md"
 REQUIREMENT = "### Requirement: Practice 9 says one skill does one kind of action"
 PARAGRAPH_START = "No executable check covers a rewrite of item 10"
-LITERAL_MATCHING = ("The rejected wordings are earlier wordings of item 10, matched as literal text: finding none of "
-                    "them does not show that a sentence attributes a decision correctly, and an accurate sentence "
-                    "that contains one of them is reported all the same and has to be reworded.")
+LITERAL_MATCHING = ("The rejected wordings are fixed phrases matched as literal text: all but two are earlier wordings "
+                    "of item 10, and the other two, \"adopted the division table\" and \"the adopted division table\", "
+                    "never stood in item 10 and are wrong claims written down for the check. Finding none of them does "
+                    "not show that a sentence attributes a decision correctly, and an accurate sentence that contains "
+                    "one of them is reported all the same and has to be reworded.")
 
 
 def requirement_lines(text: str, heading: str) -> list[str]:

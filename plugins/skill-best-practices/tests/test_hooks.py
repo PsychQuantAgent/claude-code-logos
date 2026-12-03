@@ -315,7 +315,9 @@ ABSENT_CHECK_CASES = (  # (text appended to item 10, the phrase of ITEM_10_ABSEN
     (" The drafter of the plan (whoever drew up the plan that was put to the owner) wrote that table.",
      "The drafter of the plan (whoever drew up the plan that was put to the owner)"),
     # accurate, and reported all the same: the wordings are matched as literal text
-    (" The record does not say that the owner adopted the division table.", "adopted the division table"))
+    (" The record does not say that the owner adopted the division table.", "adopted the division table"),
+    # wrong, and not reported: the claim is in words that are not on the list
+    (" The owner approved every row of the division table.", None))
 AUDIT_ONE_ACTION = ("does the skill do one kind of action, one thing a person would ask for, "
                     "where a step the person wants done in its own right counts as one and, by item 10's first reading, "
                     "a check that only serves another request does not")
@@ -1348,8 +1350,8 @@ class SkillWritingReminder(unittest.TestCase):
                 self.assertIn(phrase, item)
         self.assertEqual(rule_5_scope_violations(item), [], "the one-action sentence names no shape or prefix")
 
-    # spec-example: skill-writing-reminder / the rejected wordings leave accurate wording about the names table alone
-    def test_item_10_rejected_wordings_leave_accurate_wording_about_the_names_table_alone(self):
+    # spec-example: skill-writing-reminder / what the rejected wordings report for an appended sentence
+    def test_item_10_what_the_rejected_wordings_report_for_an_appended_sentence(self):
         text = (PLUGIN / "skills" / "skill-best-practices" / "SKILL.md").read_text(encoding="utf-8")
         lines = practice_9_section(text).splitlines()
         block = item_block(lines, numbered_lines_outside_fences(lines, 10)[0])
@@ -1357,7 +1359,7 @@ class SkillWritingReminder(unittest.TestCase):
             with self.subTest(appended=appended):
                 found = item_10_absent_brought_in(block, appended)
                 if expected is None:
-                    self.assertEqual(found, [], "accurate wording about the names table is not rejected")
+                    self.assertEqual(found, [], "the appended sentence brings in none of the rejected wordings")
                 else:
                     self.assertEqual(found, [expected])
 
