@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "claude-code-logos",
-  "description": "Plugins that manage how Claude Code runs — how skills are written, which model and effort to use, where documentation answers come from, which deletions and edits under archive folders are refused. Each states the evidence it rests on.",
+  "description": "Plugins that manage how Claude Code runs — how skills are written, which model and effort to use, where documentation answers come from, which deletions and edits under archive folders are refused, how live checks are recorded. Each states the evidence it rests on.",
   "owner": {
     "name": "Che Cheng",
     "email": "che@psychquant.com"
@@ -26,6 +26,16 @@
         "name": "Che Cheng"
       },
       "source": "./plugins/model-effort",
+      "category": "development"
+    },
+    {
+      "name": "live-checks",
+      "version": "0.1.0",
+      "description": "The shared format of a project's live-check CSV — one row per run against the real thing, with time, measured duration, environment, a closed result set, evidence, tracking issue and three measures of complexity — and the five checks a project's guard test makes",
+      "author": {
+        "name": "Che Cheng"
+      },
+      "source": "./plugins/live-checks",
       "category": "development"
     },
     {
