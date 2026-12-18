@@ -1,0 +1,8 @@
+{
+  "name": "live-checks",
+  "version": "0.1.0",
+  "description": "The shared format of a project's live-check CSV — one row per run against the real thing, with time, measured duration, environment, a closed result set, evidence, tracking issue and three measures of complexity — and the rules a project's guard test checks",
+  "author": {
+    "name": "Che Cheng"
+  }
+}
