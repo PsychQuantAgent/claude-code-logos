@@ -45,8 +45,8 @@ DURATION_RE = re.compile(r"[0-9]+(\.[0-9]+)?")
 # An item is a name and a version (no space, `;` or parenthesis in either), and the build's item ends with its commit.
 # Name and version: printable ASCII other than space, `(`, `)` and `;`.
 ENV_TOKEN = r"[\x21-\x27\x2a-\x3a\x3c-\x7e]+"
-ENV_ITEM_RE = re.compile(rf"{ENV_TOKEN} {ENV_TOKEN}( \([0-9A-Fa-f]{{7,40}}\))?")
-COMMIT_SUFFIX_RE = re.compile(r" \([0-9A-Fa-f]{7,40}\)$")
+ENV_ITEM_RE = re.compile(rf"{ENV_TOKEN} {ENV_TOKEN}( \(([0-9A-Fa-f]{{7,40}}|unknown)\))?")
+COMMIT_SUFFIX_RE = re.compile(r" \(([0-9A-Fa-f]{7,40}|unknown)\)$")
 PORT = r"(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3})"
 LABEL = r"[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?"
 EVIDENCE_RE = re.compile(rf"https://{LABEL}(\.{LABEL})+(:{PORT})?([/?#]\S*)?")
@@ -141,7 +141,7 @@ def items(cell: str) -> list[str]:
 
 
 def instant(cell: str) -> datetime | None:
-    if not WHEN_RE.fullmatch(cell):
+    if not WHEN_RE.fullmatch(cell) or cell.endswith("-00:00"):
         return None
     try:
         return datetime.fromisoformat(cell)
@@ -179,7 +179,7 @@ def format_ok(column: str, cell: str, tiers: tuple[str, ...], paths: tuple[str, 
     if column == "difficulty":
         return cell in tiers
     if column == "paths":
-        return all(p in paths for p in items(cell))
+        return all(p in paths and ";" not in p for p in items(cell))
     if column == "steps":
         return bool(STEPS_RE.fullmatch(cell))
     raise ValueError(column)
@@ -244,9 +244,9 @@ def subject_problems(rows: list[dict[str, str]], keys: tuple[str, ...], lines: l
     latest: dict[tuple[str, ...], dict[str, str]] = {}
     problems = []
     for subject, group in by_subject.items():
-        if any(r["result"] == "not run" for _, r in group) and len(group) > 1:
+        if any(r.get("result") == "not run" for _, r in group) and len(group) > 1:
             problems.append(f"{NOT_ONLY_ROW}: lines {', '.join(str(l) for l, _ in group)}")
-        timed = [(instant(r["when"]), l, r) for l, r in group]
+        timed = [(instant(r.get("when", "")), l, r) for l, r in group]
         timed = [(m, l, r) for m, l, r in timed if m is not None]
         by_moment: dict[datetime, list[int]] = {}
         for m, l, _ in timed:
@@ -263,11 +263,21 @@ def _named(line: int, column: int, name: str, rest: str, names_ok: bool) -> str:
     """A cell problem. With a trusted header the column is named by its header name ('line 2: when'); after a
     header problem by its number, followed by the shared column it was read as for a format problem
     ('line 2: column 12: steps'), never by header text that failed the checks."""
-    if names_ok and not name.startswith("#"):
+    if names_ok and not name.startswith("\x00"):
         return f"line {line}: {name}{rest}"
     if rest == "" or rest.startswith(" is filled"):
         return f"line {line}: column {column}: {name}{rest}"
     return f"line {line}: column {column}{rest}"
+
+
+def header_bad_columns(header: list[str]) -> set[int]:
+    """Column numbers of header names that have a problem of their own, decided on the names, not on problem text."""
+    bad: set[int] = set()
+    for column, name in enumerate(header, start=1):
+        if (name == "" or header.count(name) > 1 or name != name.strip() or "@" in name
+                or any(unicodedata.category(ch) in ("Cc", "Zl", "Zp") for ch in name)):
+            bad.add(column)
+    return bad
 
 
 def record_problems(text: str, keys=EXAMPLE_KEYS, tiers=DEFAULT_TIERS, paths=EXAMPLE_PATHS, build=EXAMPLE_BUILD,
@@ -293,7 +303,7 @@ def record_problems(text: str, keys=EXAMPLE_KEYS, tiers=DEFAULT_TIERS, paths=EXA
     problems = [f"{where(r, c)}: {text_}" for r, c, text_ in quoting] + head
     # Header columns that have a problem of their own (quoting, whitespace, @, control character, empty, repeated):
     # their text is not read as a column meaning.
-    bad_columns = {c for r, c, _ in quoting if r == 0} | {int(n) for n in re.findall(r"column (\d+)", " ".join(head))}
+    bad_columns = {c for r, c, _ in quoting if r == 0} | header_bad_columns(header)
     records, record_lines = [], []
     for number, cells in zip(starts[1:], body):
         if names_ok and len(cells) == len(header):
@@ -310,21 +320,22 @@ def record_problems(text: str, keys=EXAMPLE_KEYS, tiers=DEFAULT_TIERS, paths=EXA
         by_name: dict[str, str] = {}
         number_of: dict[str, int] = {}
         for column, cell in enumerate(cells, start=1):
-            name = header[column - 1] if column <= len(header) and names_ok else f"#{column}"
+            name = header[column - 1] if column <= len(header) and names_ok else f"\x00{column}"
             if column <= len(header) and not names_ok and column not in bad_columns:
                 trusted = header[column - 1]
                 if trusted in SHARED + keys and trusted not in number_of and header.count(trusted) == 1:
                     name = trusted
             if name in number_of:
-                name = f"#{column}"
+                name = f"\x00{column}"
             by_name[name] = cell
             number_of[name] = column
         present = {name for name in by_name if name in SHARED}
         for column, rest in row_problem_pairs(by_name, tiers, paths, build, os_names, present=present):
             if column in number_of:
                 problems.append(_named(number, number_of[column], column, rest, names_ok))
-        if all(name in by_name for name in keys + ("when", "result")):
-            records.append({name: by_name[name] for name in keys + ("when", "result")})
+        # A row whose subject is known enters the subject checks with whatever of when and result it has.
+        if all(name in by_name for name in keys):
+            records.append({name: by_name.get(name, "") for name in keys + ("when", "result")})
             record_lines.append(number)
     problems += subject_problems(records, keys, record_lines)[1]
     return problems
@@ -355,7 +366,7 @@ def first_cells(section: str) -> list[str]:
     start = next(i for i in range(1, len(lines)) if delimiter.fullmatch(lines[i]) and "|" in lines[i - 1]) - 1
     rows = []
     for line in lines[start:]:
-        if not line.strip() or "|" not in line:
+        if not line.strip():
             break
         rows.append(line)
     return [r.strip().removeprefix("|").split("|")[0].strip() for r in rows[2:]]
@@ -452,6 +463,8 @@ def test_quoting(cell: str, problem: str | None) -> None:
         ("when", "2026-12-18T15:22:00+0800", False),
         ("when", "20261218T152200+0800", False),
         ("when", "2016-12-31T23:59:60+00:00", False),
+        ("when", "2026-12-18T15:22:00-00:00", False),
+        ("when", "2026-12-18T15:22:00+00:00", True),
         ("duration_s", "12.5", True),
         ("duration_s", "", True),
         ("duration_s", "-1", False),
@@ -460,6 +473,7 @@ def test_quoting(cell: str, problem: str | None) -> None:
         ("duration_s", "0.5", True),
         ("environment", "macOS 27.0; app 6.0.0 (abc1234)", True),
         ("environment", "macOS 27.0; app 6.0.0 (commit unknown)", False),
+        ("environment", "macOS 27.0; app 6.0.0 (unknown)", True),
         ("environment", "macOS 27.0; app 6.0.0", False),
         ("environment", "macOS 27.0; app (abc1234)", False),
         ("environment", "macOS 27.0 (abc1234); app 6.0.0", False),
@@ -526,6 +540,12 @@ def test_whole_record_takes_the_projects_os_list(os_names: tuple[str, ...], ok: 
     lines[1] = lines[1].replace("macOS 27.0; app 6.0.0 (3f2c1ab)", "Linux 6.12; app 6.0.0 (abc1234)")
     problems = [p for p in record_problems("\n".join(lines) + "\n", os_names=os_names) if p.startswith("line 2:")]
     assert problems == ([] if ok else ["line 2: environment"]), problems
+
+
+def test_a_path_name_holding_a_semicolon() -> None:
+    # spec-example: live-check-record / cells and their outcomes
+    row = dict(example_rows()[0], paths="local;imap")
+    assert row_problems(row, paths=("local;imap", "imap")) == ["paths"]
 
 
 def test_unknown_result_keeps_checking() -> None:
@@ -638,7 +658,7 @@ def test_skill_checklist_has_two_parts() -> None:
     assert not any("backfilled" in t for t in titles)
     now_part = next(p for p, t in zip(parts, titles) if "now" in t)
     not_run_part = next(p for p, t in zip(parts, titles) if "not run" in t)
-    for phrase in ("when there is one", "could not be established", "no log", "posted"):
+    for phrase in ("when there is one", "could not be established", "no log", "posted", "system under test"):
         assert phrase in now_part, phrase
     open_items = [l for l in now_part.splitlines() if l.startswith("- [ ]") and "open" in l and "`issue`" in l]
     assert len(open_items) == 1 and "latest" in open_items[0], open_items
@@ -909,6 +929,45 @@ def test_a_width_problem_does_not_stop_the_checks(case: str) -> None:
     problems = record_problems("\n".join(with_rows(edit)) + "\n", keys=keys)
     for e in expected:
         assert e in problems, problems
+
+
+def test_numbered_keys_do_not_collide_with_header_names() -> None:
+    lines = read(EXAMPLE).splitlines()
+    lines[0] += ",#14"
+    lines[1:] = [l + "," for l in lines[1:]]
+    lines[1] = lines[1] + "someone@example.org,x"
+    problems = record_problems("\n".join(lines) + "\n")
+    assert "line 2: 14 cells, header has 13" in problems
+    assert "line 2: #14 contains @" in problems, problems
+
+
+def test_column_numbers_are_not_read_back_from_problem_text() -> None:
+    lines = read(EXAMPLE).splitlines()
+    cells = lines[1].split(",")
+    cells[11] = "0"
+    lines[1] = ",".join(cells)
+    problems = record_problems("\n".join(lines) + "\n", keys=("tool", "account_type", "column 12"))
+    assert "column 12 is missing" in problems
+    assert "line 2: column 12: steps" in problems, problems
+
+
+def test_short_rows_enter_the_subject_checks_their_cells_allow() -> None:
+    lines = read(EXAMPLE).splitlines()
+    header = lines[0].split(",")
+    reordered = [h for h in header if h != "result"] + ["result"]
+    def reorder(line: str) -> str:
+        cells = dict(zip(header, line.split(",")))
+        return ",".join(cells[h] for h in reordered)
+    lines = [",".join(reordered)] + [reorder(l) for l in lines[1:]]
+    move = next(l for l in lines if l.startswith("move_email,Exchange,"))
+    lines.append(move.rsplit(",", 1)[0])  # the same run without its trailing result cell
+    problems = record_problems("\n".join(lines) + "\n")
+    assert f"{TIE}: lines 4, 7" in problems, problems
+
+
+def test_first_cells_reads_a_one_cell_row_without_a_pipe() -> None:
+    table = "| a | b |\n|---|---|\n| `x` | 1 |\n`y`\n\nafter\n"
+    assert first_cells(table) == ["`x`", "`y`"]
 
 
 def test_record_level_checks() -> None:
