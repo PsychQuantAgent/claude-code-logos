@@ -50,7 +50,7 @@ ENV_ITEM_RE = re.compile(rf"{ENV_TOKEN} {ENV_TOKEN}( \(([0-9A-Fa-f]{{7,40}}|unkn
 COMMIT_SUFFIX_RE = re.compile(r" \(([0-9A-Fa-f]{7,40}|unknown)\)$")
 PORT = r"(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3})"
 LABEL = r"[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?"
-EVIDENCE_RE = re.compile(rf"https://{LABEL}(\.{LABEL})+(:{PORT})?([/?#][^\s\x00-\x1f\x7f]*)?")
+EVIDENCE_RE = re.compile(rf"https://{LABEL}(\.{LABEL})+(:{PORT})?([/?#][^\s\x00-\x1f\x7f-\x9f]*)?")
 ISSUE_RE = re.compile(r"(#[1-9][0-9]*|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[1-9][0-9]*)", re.ASCII)
 SCALE_ITEM_RE = re.compile(r"[0-9]+ [^\s;]+( [^\s;]+)*")
 STEPS_RE = re.compile(r"[1-9][0-9]*")
@@ -188,7 +188,8 @@ def format_ok(column: str, cell: str, tiers: tuple[str, ...], paths: tuple[str, 
 
 
 def row_problem_pairs(row: dict[str, str], tiers=DEFAULT_TIERS, paths=EXAMPLE_PATHS, build=EXAMPLE_BUILD,
-                      os_names=EXAMPLE_OS, present: set[str] | None = None) -> list[tuple[str, str]]:
+                      os_names=EXAMPLE_OS, present: set[str] | None = None,
+                      evidence_like: frozenset[str] = frozenset()) -> list[tuple[str, str]]:
     """Problems of one row as (column, rest of the text) pairs.
 
     `present` names the shared columns whose cells are in the row; a shared column outside it is not judged
@@ -199,7 +200,7 @@ def row_problem_pairs(row: dict[str, str], tiers=DEFAULT_TIERS, paths=EXAMPLE_PA
     for column, cell in row.items():
         if cell != cell.strip():
             problems.append((column, ": leading or trailing whitespace"))
-        if column != "evidence" and "@" in cell:
+        if column != "evidence" and column not in evidence_like and "@" in cell:
             problems.append((column, " contains @"))
     result = row.get("result", "")
     if there("result") and result not in RESULTS:
@@ -284,10 +285,10 @@ def header_bad_columns(header: list[str]) -> set[int]:
 
 def record_problems(text: str, keys=EXAMPLE_KEYS, tiers=DEFAULT_TIERS, paths=EXAMPLE_PATHS, build=EXAMPLE_BUILD,
                     os_names=EXAMPLE_OS) -> list[str]:
-    if text.startswith("\ufeff"):
-        return ["the file starts with a byte order mark"]
-    rows, quoting, starts = split_record(text)
     path_list = ["the path list names a path holding ;"] if any(";" in path for path in paths) else []
+    if text.startswith("\ufeff"):
+        return ["the file starts with a byte order mark"] + path_list
+    rows, quoting, starts = split_record(text)
     if not rows:
         return ["the file has no header row"] + path_list
     header, body = rows[0], rows[1:]
@@ -337,12 +338,17 @@ def record_problems(text: str, keys=EXAMPLE_KEYS, tiers=DEFAULT_TIERS, paths=EXA
             by_name[name] = cell
             number_of[name] = column
         present = {name for name in by_name if name in SHARED}
-        for column, rest in row_problem_pairs(by_name, tiers, paths, build, os_names, present=present):
+        evidence_like = frozenset(f"\x00{c}" for c, n in repeated.items() if n == "evidence")
+        for column, rest in row_problem_pairs(by_name, tiers, paths, build, os_names, present=present,
+                                              evidence_like=evidence_like):
             if column in number_of:
                 problems.append(_named(number, number_of[column], column, rest, names_ok))
         for column, name in repeated.items():
-            if column <= len(cells) and cells[column - 1] != "" and \
-                    not format_ok(name, cells[column - 1], tiers, paths, build, os_names):
+            if column > len(cells) or cells[column - 1] == "":
+                continue
+            if by_name.get("result") == "not run" and name in NOT_RUN_EMPTY:
+                problems.append(f"line {number}: column {column}: {name} is filled in a not run row")
+            elif not format_ok(name, cells[column - 1], tiers, paths, build, os_names):
                 problems.append(f"line {number}: column {column}: {name}")
         # A row whose subject is known enters the subject checks with whatever of when and result it has.
         if all(name in by_name for name in keys):
@@ -357,7 +363,8 @@ def record_problems(text: str, keys=EXAMPLE_KEYS, tiers=DEFAULT_TIERS, paths=EXA
 def read(path: Path) -> str:
     if not path.is_file():
         pytest.fail(f"{path.relative_to(ROOT)} does not exist", pytrace=False)
-    return path.read_text(encoding="utf-8")
+    with path.open(encoding="utf-8", newline="") as f:   # no newline translation: the checker sees the bytes
+        return f.read()
 
 
 def skill_section(heading: str) -> str:
@@ -374,7 +381,10 @@ def first_cells(section: str) -> list[str]:
     (`---|---`), and rows run until a blank line, with or without a leading pipe."""
     lines = section.splitlines()
     delimiter = re.compile(r"\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?\s*")
-    start = next(i for i in range(1, len(lines)) if delimiter.fullmatch(lines[i]) and "|" in lines[i - 1]) - 1
+    def width(line: str) -> int:
+        return len(line.strip().removeprefix("|").removesuffix("|").split("|"))
+    start = next(i for i in range(1, len(lines)) if delimiter.fullmatch(lines[i]) and "|" in lines[i - 1]
+                 and width(lines[i]) == width(lines[i - 1])) - 1
     rows = []
     # A blank line, or the start of another block (a quote, a heading, a list item, a code fence), ends the table.
     block_start = re.compile(r"\s*(>|#{1,6}\s|[-*+]\s|[0-9]+[.)]\s|```|~~~|<!--|</?[A-Za-z])")
@@ -572,7 +582,7 @@ def test_a_path_list_naming_a_path_with_a_semicolon_is_reported() -> None:
 
 def test_evidence_rejects_a_control_character() -> None:
     # spec-example: live-check-record / cells and their outcomes
-    for ch in ("\x00", "\x07", "\x7f"):
+    for ch in ("\x00", "\x07", "\x7f", "\x80", "\x9b", "\x9f"):
         row = dict(example_rows()[0], evidence=f"https://example.org/issues/1{ch}x")
         assert row_problems(row) == ["evidence"], repr(ch)
 
@@ -585,6 +595,7 @@ def test_the_skill_says_the_os_and_build_items_differ() -> None:
 
 def test_the_path_list_is_checked_on_a_headerless_record() -> None:
     assert "the path list names a path holding ;" in record_problems("", paths=("local; imap",))
+    assert "the path list names a path holding ;" in record_problems("\ufeff" + read(EXAMPLE), paths=("local; imap",))
 
 
 def test_a_repeated_shared_header_still_checks_its_cells() -> None:
@@ -597,6 +608,23 @@ def test_a_repeated_shared_header_still_checks_its_cells() -> None:
     assert "the header name in column 13 appears twice" in problems, problems
     assert "line 2: column 13: steps" in problems, problems
     assert not any(p.startswith("line 3:") for p in problems), problems
+
+
+def test_a_repeated_shared_header_keeps_the_not_run_and_evidence_rules() -> None:
+    # spec-example: live-check-record / a repeated shared header still checks its cells
+    lines = read(EXAMPLE).splitlines()
+    lines[0] += ",steps"
+    lines[1:] = [l + ",1" for l in lines[1:]]
+    problems = record_problems("\n".join(lines) + "\n")
+    assert "line 5: column 13: steps is filled in a not run row" in problems, problems
+    lines = read(EXAMPLE).splitlines()
+    lines[0] += ",evidence"
+    rows = list(csv.reader(io.StringIO(read(EXAMPLE), newline="")))
+    ev = rows[0].index("evidence")
+    lines[1:] = [l + "," + r[ev] for l, r in zip(lines[1:], rows[1:])]
+    lines[1] = lines[1].replace("https://example.org/issues/", "https://example.org/u@x/issues/")
+    problems = record_problems("\n".join(lines) + "\n")
+    assert not any("contains @" in p for p in problems), problems
 
 
 def test_a_path_name_holding_a_semicolon() -> None:
@@ -716,6 +744,7 @@ def test_skill_checklist_has_two_parts() -> None:
     now_part = next(p for p, t in zip(parts, titles) if "now" in t)
     not_run_part = next(p for p, t in zip(parts, titles) if "not run" in t)
     for phrase in ("when there is one", "could not be established", "its public log when there is one",
+                   "always has an `evidence` link", "fit to be shown publicly",
                    "even if a private log", "posted", "system under test",
                    "`(unknown)`"):
         assert phrase in now_part, phrase
@@ -813,7 +842,7 @@ def test_skill_names_the_guard_checks() -> None:
     assert "the only row of its subject" in item[2] and "same instant" in item[2]
     assert "has at least one row" in item[3] and "never from the record" in item[3]
     assert "whose latest row is not `passed` has a tracking issue in that row that is open" in item[4]
-    assert "a caveat" in item[4]
+    assert "a caveat" in item[4] and item[4].count("open") == 1
     assert "generated page" in item[5]
     text = read(SKILL)
     for phrase in ("never edited by hand", "regenerates it and compares", "needs the network", "not optional"):
@@ -1038,6 +1067,17 @@ def test_the_skill_states_the_calendar_date_and_drops_the_wiki_claim() -> None:
     assert "calendar date" in text and "`2026-352`" in text and "`2026-W51-5`" in text
     assert "A wiki is a separate repository" not in text
     assert "drifts from the spec fails the tests" not in read(Path(SKILL).parents[2] / "CLAUDE.md")
+
+
+def test_first_cells_needs_a_delimiter_as_wide_as_the_header() -> None:
+    with pytest.raises(StopIteration):
+        first_cells("| a | b |\n|---|---|---|\n| `x` | 1 |\n")
+
+
+def test_read_keeps_line_endings(tmp_path: Path) -> None:
+    f = tmp_path / "r.csv"
+    f.write_bytes(b'tool\r\n"a\rb"\n')
+    assert read(f) == 'tool\r\n"a\rb"\n'
 
 
 def test_first_cells_stops_at_an_html_comment() -> None:
