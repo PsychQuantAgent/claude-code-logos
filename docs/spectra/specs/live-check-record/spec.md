@@ -43,6 +43,11 @@ The `live-checks` skill SHALL define exactly these ten shared columns, by these 
 - **WHEN** a line of the record has a `"` inside a cell that does not start with `"`
 - **THEN** the reference checker reports the line
 
+#### Scenario: Problems name the line in the file
+
+- **WHEN** a quoted cell holds a line break and a later row is malformed
+- **THEN** the reference checker names the physical line on which the malformed row starts
+
 ##### Example: quoting and its outcomes
 
 | Cell as written in the file | Expected |
@@ -52,6 +57,12 @@ The `live-checks` skill SHALL define exactly these ten shared columns, by these 
 | send"draft | problem: a quote in a cell that is not enclosed in quotes |
 | "send"draft | problem: text after the closing quote |
 
+##### Example: a problem after a quoted line break names the physical line
+
+- **GIVEN** the example record whose first data row has the `tool` cell `"append` and `draft"` across two lines, and whose next row has `steps` set to `0`
+- **WHEN** the reference checker runs
+- **THEN** it reports `line 4: steps`
+
 ---
 ### Requirement: Each shared cell has one format
 
@@ -59,14 +70,14 @@ The skill SHALL state, for each shared column, the format of its cell, and the r
 
 - `when`: an ISO 8601 date and time with seconds, 1 to 6 digits of fractional seconds if any, and a numeric offset whose hours are 00 to 23 and minutes 00 to 59 (`2026-12-18T15:22:00+08:00`); `Z` and a missing offset are rejected. Every row has it.
 - `duration_s`: the measured duration in seconds, a non-negative decimal number; empty in a run row when the duration was not measured, and never an estimate.
-- `environment`: one or more items separated by `; `, each a component name, a space and its version; the skill SHALL say the cell names the operating system, the app the check runs against if there is one, and the project's own build; at least one item SHALL end with the build's commit in parentheses, 7 to 40 hexadecimal characters.
+- `environment`: one or more items separated by `; `, each a component name, a space and its version, where neither the name nor the version holds a space, `;` or a parenthesis; the skill SHALL say the cell names the operating system, the app the check runs against if there is one, and the project's own build. The build's item SHALL end with a space and its commit in parentheses: 7 to 40 hexadecimal characters, or `(commit unknown)`, which the skill SHALL allow only in a row backfilled from an old record whose commit cannot be found. At least one item SHALL carry such a commit.
 - `result`: one value of the closed result set.
-- `evidence`: an `https://` link to the issue comment or log that shows the result, with a host name that contains a dot.
+- `evidence`: an `https://` link to the issue comment or log that shows the result: `https://`, a host name of two or more labels separated by dots (each label letters, digits and hyphens, not starting or ending with a hyphen), then optionally a port (`:` and digits) and then optionally a path, query or fragment starting with `/`, `?` or `#` and holding no whitespace.
 - `issue`: the tracking issue, `#N` or `owner/repo#N`; required unless `result` is `passed`; a `passed` row is allowed an empty `issue`.
 - `input_scale`: one or more items separated by `; `, each a whole number, a space and a unit that holds no `;`.
 - `difficulty`: one tier of the project's closed tier list.
 - `paths`: one or more access path names of the project's closed path list, separated by `; `, in the order the run used them.
-- `steps`: a positive whole number.
+- `steps`: a positive whole number written without leading zeros.
 
 No cell SHALL have leading or trailing whitespace. A row whose `result` is not one of the four values SHALL still have its other shared cells checked as a run row.
 
@@ -94,11 +105,17 @@ The row is the first row of the example CSV with one cell replaced.
 | duration_s | -1 | problem: duration_s |
 | duration_s | about 10 | problem: duration_s |
 | environment | macOS 27.0; app 6.0.0 (abc1234) | no problem |
+| environment | macOS 27.0; app 6.0.0 (commit unknown) | no problem |
 | environment | macOS 27.0; app 6.0.0 | problem: environment |
+| environment | macOS 27.0; app (abc1234) | problem: environment |
 | environment | macOS | problem: environment |
 | evidence | http://example.org/x | problem: evidence |
 | evidence | https:///log | problem: evidence |
 | evidence | https://#fragment | problem: evidence |
+| evidence | https://-.-/log | problem: evidence |
+| evidence | https://example.org:8443/log | no problem |
+| evidence | https://example.org#log | no problem |
+| evidence | https://logs.example.org?run=42 | no problem |
 | issue | owner/repo#12 | no problem |
 | issue | 12 | problem: issue |
 | input_scale | 120 messages; 3 recipients | no problem |
@@ -110,6 +127,7 @@ The row is the first row of the example CSV with one cell replaced.
 | paths | imap,smtp | problem: paths |
 | steps | 0 | problem: steps |
 | steps | 3 | no problem |
+| steps | 03 | problem: steps |
 | steps | 3 followed by a space | problem: steps |
 
 ##### Example: an unknown result does not stop the other checks
@@ -154,7 +172,7 @@ The skill SHALL define the result set as exactly `passed`, `failed`, `unknown` a
 ---
 ### Requirement: A check that has never run has an explicit not run row
 
-The skill SHALL require one row per run and, for each subject that has never run, one row whose `result` is `not run`, so that a subject with no row never means "untested". A `not run` row SHALL be the only row of its subject: when the subject's first run is recorded, its `not run` row is removed, and when a project sets up its record it backfills recorded runs before it adds `not run` rows. In a `not run` row, `when` SHALL hold the moment the row was written and `issue` SHALL hold the tracking issue; `duration_s`, `environment`, `evidence`, `input_scale`, `difficulty`, `paths` and `steps` SHALL be empty. A row whose `result` is not `not run` SHALL have `environment`, `evidence`, `input_scale`, `difficulty`, `paths` and `steps` filled. The skill's checklist for a new row SHALL have one part for a run row and one part for a `not run` row.
+The skill SHALL require one row per run and, for each subject that has never run, one row whose `result` is `not run`, so that a subject with no row never means "untested". A `not run` row SHALL be the only row of its subject: when the subject's first run is recorded, its `not run` row is removed, and when a project sets up its record it backfills recorded runs before it adds `not run` rows. In a `not run` row, `when` SHALL hold the moment the row was written and `issue` SHALL hold the tracking issue; `duration_s`, `environment`, `evidence`, `input_scale`, `difficulty`, `paths` and `steps` SHALL be empty. A row whose `result` is not `not run` SHALL have `environment`, `evidence`, `input_scale`, `difficulty`, `paths` and `steps` filled. The skill's checklist for a new row SHALL have one part for a run row and one part for a `not run` row; the run part SHALL ask for an open tracking issue only when the row is its subject's latest row and is not `passed`.
 
 #### Scenario: A not run row is checked
 
@@ -167,6 +185,12 @@ The skill SHALL require one row per run and, for each subject that has never run
 | --------------------------------------------------------------------------------- | -------- |
 | none | no problem |
 | duration_s = 4 | problem: duration_s is filled in a not run row |
+| environment = macOS 27.0; app 6.0.0 (abc1234) | problem: environment is filled in a not run row |
+| evidence = https://example.org/x | problem: evidence is filled in a not run row |
+| input_scale = 1 message | problem: input_scale is filled in a not run row |
+| difficulty = single | problem: difficulty is filled in a not run row |
+| paths = imap | problem: paths is filled in a not run row |
+| steps = 1 | problem: steps is filled in a not run row |
 | issue empty | problem: issue |
 | result passed, the seven cells empty | problems: environment, evidence, input_scale, difficulty, paths, steps |
 
@@ -187,7 +211,7 @@ The skill SHALL require one row per run and, for each subject that has never run
 
 - **GIVEN** the section "## Checklist for a new row" of plugins/live-checks/skills/live-checks/SKILL.md
 - **WHEN** its subheadings are read
-- **THEN** there is one for a run row and one for a not run row, and the not run part does not ask for a duration, an environment or evidence
+- **THEN** there is one for a run row and one for a not run row, the not run part does not ask for a duration, an environment or evidence, and the run part's item about the open issue contains "latest"
 
 ---
 ### Requirement: The latest row of a subject is the one with the greatest when
@@ -205,6 +229,7 @@ The skill SHALL say that the project names the columns that identify a subject (
 | ------------------------------------------------ | --------------- |
 | 2026-12-18T10:00:00+08:00, 2026-12-18T09:00:00+00:00 | 2026-12-18T09:00:00+00:00 (17:00 at +08:00) |
 | 2026-12-18T10:00:00+08:00, 2026-12-18T11:00:00+08:00 | 2026-12-18T11:00:00+08:00 |
+| 2026-12-18T11:00:00+08:00, 2026-12-18T10:00:00+08:00 | 2026-12-18T11:00:00+08:00 |
 | 2026-12-18T10:00:00+08:00, 2026-12-18T02:00:00+00:00 | problem: two rows of one subject at the same instant |
 | 2026-12-18T11:00:00+08:00, 2026-12-18T10:00:00+08:00, 2026-12-18T10:00:00+08:00 | problem: two rows of one subject at the same instant |
 
@@ -227,7 +252,7 @@ The skill SHALL give a default tier list of three tiers: `single` (one account a
 ---
 ### Requirement: The record holds no addresses, server names or credentials
 
-The skill SHALL say that the record and anything generated from it can be public, so no cell or header name holds an account address, a server or host name, a credential or third-party content; only types (an account type, a server type). The reference checker SHALL report any cell other than `evidence`, and any header name, that contains `@`. The skill SHALL say that this check catches addresses only, and that server names, credentials and an evidence link that carries a token or leads to a page not fit to be public are kept out by the person or session writing the row.
+The skill SHALL say that the record and anything generated from it can be public, so no cell or header name holds an account address, the host name of the system under test (a mail server, the domain an account lives on), a credential or third-party content; only types (an account type, a server type). The skill SHALL distinguish two kinds of host: the `evidence` cell holds a public link, whose host is the public site serving the evidence (for example a code host's issue comment or a public log); the host of the system under test is written in no cell, `evidence` included. The reference checker SHALL report any cell other than `evidence`, and any header name, that contains `@`. The skill SHALL say that this check catches addresses only, and that the host of the system under test, credentials and an evidence link that carries a token or leads to a page not fit to be public are kept out by the person or session writing the row.
 
 #### Scenario: An address in a cell or a header
 
@@ -243,6 +268,17 @@ The skill SHALL say that the record and anything generated from it can be public
 | environment | macOS 27.0; app 6.0.0 (abc1234) | no problem |
 | environment | macOS 27.0; account a@b.example; app 6.0.0 (abc1234) | problem: environment contains @ |
 | a header name | someone@example.org | problem: the header name contains @ |
+
+#### Scenario: The skill separates the two kinds of host
+
+- **WHEN** the privacy section of the skill is read
+- **THEN** it says the evidence cell holds a public link and the host of the system under test is written in no cell
+
+##### Example: the skill names both kinds of host
+
+- **GIVEN** the section "## Privacy" of plugins/live-checks/skills/live-checks/SKILL.md
+- **WHEN** its text is searched
+- **THEN** it contains "public link", "system under test" and "`evidence` included"
 
 ---
 ### Requirement: The skill states the generated-page rule and the project's guard test
