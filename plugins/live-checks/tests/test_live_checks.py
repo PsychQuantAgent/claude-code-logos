@@ -31,6 +31,7 @@ DEFAULT_TIERS = ("single", "several", "across")
 EXAMPLE_PATHS = ("local", "imap", "smtp")
 EXAMPLE_KEYS = ("tool", "account_type")
 EXAMPLE_BUILD = "app"  # the example project's build component
+EXAMPLE_OS = ("macOS",)  # the example project's operating-system components
 # Cells a `not run` row leaves empty.
 NOT_RUN_EMPTY = ("duration_s", "environment", "evidence", "input_scale", "difficulty", "paths", "steps")
 # Cells a passed or failed row fills; duration_s is empty in a run row when it was not measured, and an
@@ -57,11 +58,12 @@ TIE = "two rows of one subject at the same instant"
 
 # --- reference checker ------------------------------------------------------
 
-def split_record(text: str) -> tuple[list[list[str]], list[str], list[int]]:
-    """RFC 4180 rows of `text`, the quoting problems found on the way, and the line each row starts on."""
+def split_record(text: str) -> tuple[list[list[str]], list[tuple[int, int, str]], list[int]]:
+    """RFC 4180 rows of `text`; the quoting problems found on the way, each as (row index, column number, text);
+    and the line each row starts on."""
     rows: list[list[str]] = []
     starts: list[int] = [1]
-    problems: list[str] = []
+    problems: list[tuple[int, int, str]] = []
     row: list[str] = []
     cell: list[str] = []
     i, line, n = 0, 1, len(text)
@@ -96,17 +98,17 @@ def split_record(text: str) -> tuple[list[list[str]], list[str], list[int]]:
             if not started:
                 quoted, started = True, True
             else:
-                problems.append(f"line {starts[-1]}: a quote in a cell that is not enclosed in quotes")
+                problems.append((len(rows), len(row) + 1, "a quote in a cell that is not enclosed in quotes"))
                 cell.append(ch)
         else:
             if closed:
-                problems.append(f"line {starts[-1]}: text after the closing quote")
+                problems.append((len(rows), len(row) + 1, "text after the closing quote"))
                 closed = False
             cell.append(ch)
             started = True
         i += 1
     if quoted:
-        problems.append(f"line {starts[-1]}: a quoted cell is not closed")
+        problems.append((len(rows), len(row) + 1, "a quoted cell is not closed"))
     if cell or row or started:
         row.append("".join(cell)); rows.append(row)
     return rows, problems, starts[: len(rows)]
@@ -126,6 +128,8 @@ def header_problems(header: list[str], keys: tuple[str, ...] = EXAMPLE_KEYS) -> 
             problems.append(f"the header name in column {column} has surrounding whitespace")
         if "@" in name:
             problems.append(f"the header name in column {column} contains @")
+        if any(ord(ch) < 0x20 or ord(ch) == 0x7f for ch in name):
+            problems.append(f"the header name in column {column} holds a line break or control character")
     return problems
 
 
@@ -142,9 +146,11 @@ def instant(cell: str) -> datetime | None:
         return None
 
 
-def environment_ok(cell: str, build: str = EXAMPLE_BUILD) -> bool:
+def environment_ok(cell: str, build: str = EXAMPLE_BUILD, os_names: tuple[str, ...] = EXAMPLE_OS) -> bool:
     parts = items(cell)
     if len(parts) < 2 or not all(ENV_ITEM_RE.fullmatch(p) for p in parts):
+        return False
+    if not any(p.split(" ", 1)[0] in os_names for p in parts):
         return False
     builds = [p for p in parts if p.split(" ", 1)[0] == build]
     return len(builds) == 1 and bool(COMMIT_SUFFIX_RE.search(builds[0])) and \
@@ -240,17 +246,27 @@ def subject_problems(rows: list[dict[str, str]], keys: tuple[str, ...], lines: l
 def record_problems(text: str, keys=EXAMPLE_KEYS, tiers=DEFAULT_TIERS, paths=EXAMPLE_PATHS, build=EXAMPLE_BUILD) -> list[str]:
     if text.startswith("\ufeff"):
         return ["the file starts with a byte order mark"]
-    rows, problems, starts = split_record(text)
+    rows, quoting, starts = split_record(text)
     if not rows:
         return ["the file has no header row"]
     header, body = rows[0], rows[1:]
     head = header_problems(header, keys)
+
+    def where(row_index: int, column: int) -> str:
+        if row_index == 0:
+            return f"the header name in column {column}"
+        name = header[column - 1] if not head and column <= len(header) else f"column {column}"
+        return f"line {starts[row_index]}: {name}"
+
+    problems = [f"{where(r, c)}: {text_}" for r, c, text_ in quoting]
     if head:
         return problems + head
     records, record_lines = [], []
     for number, cells in zip(starts[1:], body):
         if len(cells) != len(header):
             problems.append(f"line {number}: {len(cells)} cells, header has {len(header)}")
+            problems += [f"line {number}: {column} contains @"
+                         for column, cell in zip(header, cells) if column != "evidence" and "@" in cell]
             continue
         row = dict(zip(header, cells))
         records.append(row)
@@ -278,9 +294,11 @@ def skill_section(heading: str) -> str:
 
 
 def first_cells(section: str) -> list[str]:
-    """First cells of the data rows of the first table: rows run until a blank line, with or without a leading pipe."""
+    """First cells of the data rows of the first table: its header row is the line before the first delimiter row
+    (`---|---`), and rows run until a blank line, with or without a leading pipe."""
     lines = section.splitlines()
-    start = next(i for i, l in enumerate(lines) if l.strip().startswith("|"))
+    delimiter = re.compile(r"\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?\s*")
+    start = next(i for i in range(1, len(lines)) if delimiter.fullmatch(lines[i]) and "|" in lines[i - 1]) - 1
     rows = []
     for line in lines[start:]:
         if not line.strip() or "|" not in line:
@@ -330,6 +348,8 @@ def test_main_spec_keeps_the_quoting_examples_under_their_scenario() -> None:
          ["the header name in column 2 appears twice"]),
         ("tool,account_type,when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths,steps,note ",
          ["the header name in column 13 has surrounding whitespace"]),
+        ("tool,account_type,when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths,steps,no\nte",
+         ["the header name in column 13 holds a line break or control character"]),
     ],
 )
 def test_header_rows(header: str, expected: list[str]) -> None:
@@ -342,8 +362,8 @@ def test_header_rows(header: str, expected: list[str]) -> None:
     [
         ('"send, then retry"', None),
         ('"a ""quoted"" word"', None),
-        ('send"draft', "a quote in a cell that is not enclosed in quotes"),
-        ('"send"draft', "text after the closing quote"),
+        ('send"draft', "tool: a quote in a cell that is not enclosed in quotes"),
+        ('"send"draft', "tool: text after the closing quote"),
     ],
 )
 def test_quoting(cell: str, problem: str | None) -> None:
@@ -381,6 +401,7 @@ def test_quoting(cell: str, problem: str | None) -> None:
         ("environment", "macOS 27.0; app (abc1234)", False),
         ("environment", "macOS 27.0 (abc1234); app 6.0.0", False),
         ("environment", "app 6.0.0 (abc1234)", False),
+        ("environment", "Mail 17.0; app 6.0.0 (abc1234)", False),
         ("environment", "macOS \u0662\u0667.\u0660; app 6.0.0 (abc1234)", False),
         ("environment", "macOS", False),
         ("evidence", "http://example.org/x", False),
@@ -461,6 +482,11 @@ def test_result_values(result: str, ok: bool) -> None:
         assert problems == ["result"]
 
 
+def test_first_cells_reads_a_table_without_leading_pipes() -> None:
+    table = "text | not a table\n\na | b\n---|---\n`x` | 1\n`y` | 2\n"
+    assert first_cells(table) == ["`x`", "`y`"]
+
+
 def test_first_cells_reads_indented_rows() -> None:
     table = "| a | b |\n|---|---|\n| `x` | 1 |\n | `y` | 2 |\n`z` | 3 |\n\nafter | the table\n"
     assert first_cells(table) == ["`x`", "`y`", "`z`"]
@@ -468,7 +494,8 @@ def test_first_cells_reads_indented_rows() -> None:
 
 def test_problems_do_not_repeat_values() -> None:
     header = list(EXAMPLE_KEYS + SHARED) + [" someone@example.org "]
-    assert all("someone" not in p for p in header_problems(header))
+    problems = header_problems(header)
+    assert problems and all("someone" not in p for p in problems), problems
     base = dict(example_rows()[0], tool="secret-tool", account_type="iCloud")
     _, problems = subject_problems([base, dict(base)], EXAMPLE_KEYS)
     assert problems and all("secret-tool" not in p for p in problems), problems
@@ -530,20 +557,23 @@ def test_subjects_with_a_not_run_row(case: str, problem: str | None) -> None:
         assert problems == [f"{problem}: lines {', '.join(str(n) for n in range(2, 2 + len(rows)))}"]
 
 
-def test_skill_checklist_has_two_parts() -> None:
-    # spec-example: live-check-record / the skill's checklist has two parts
+def test_skill_checklist_has_three_parts() -> None:
+    # spec-example: live-check-record / the skill's checklist has three parts
     section = skill_section("Checklist for a new row")
     parts = re.split(r"^### ", section, flags=re.M)[1:]
     titles = [p.splitlines()[0].lower() for p in parts]
-    assert len(parts) == 2, titles
-    run_part = next(p for p, t in zip(parts, titles) if "not run" not in t)
+    assert len(parts) == 3, titles
+    now_part = next(p for p, t in zip(parts, titles) if "now" in t)
+    back_part = next(p for p, t in zip(parts, titles) if "backfilled" in t)
     not_run_part = next(p for p, t in zip(parts, titles) if "not run" in t)
-    assert "`duration_s`" in run_part
+    assert "`duration_s`" in now_part
     for word in ("`duration_s`", "`environment`", "`evidence`"):
         assert word not in not_run_part, word
     assert "`result` is `not run`" in not_run_part
-    open_items = [l for l in run_part.splitlines() if l.startswith("- [ ]") and "open" in l and "`issue`" in l]
-    assert len(open_items) == 1 and "latest" in open_items[0], open_items
+    assert "`unknown`" in back_part and "the record" in back_part
+    for part in (now_part, back_part):
+        open_items = [l for l in part.splitlines() if l.startswith("- [ ]") and "open" in l and "`issue`" in l]
+        assert len(open_items) == 1 and "latest" in open_items[0], open_items
 
 
 # --- requirement: The latest row of a subject is the one with the greatest when
@@ -670,7 +700,7 @@ def test_shipped_example_record() -> None:
 @pytest.mark.parametrize(
     ("line_break", "second_row", "expected"),
     [("\n", "steps", "line 4: steps"), ("\r", "steps", "line 4: steps"),
-     ("\n", "quote", "line 4: text after the closing quote")],
+     ("\n", "quote", "line 4: tool: text after the closing quote")],
 )
 def test_problem_after_a_quoted_line_break_names_the_physical_line(line_break: str, second_row: str, expected: str) -> None:
     # spec-example: live-check-record / a problem after a quoted line break names the physical line
@@ -695,11 +725,16 @@ def test_tie_and_placeholder_through_the_whole_record() -> None:
     lines.append(move)
     lines.append(passed.replace("append_draft,iCloud,", "create_smart_mailbox,Gmail,"))
     problems = record_problems("\n".join(lines) + "\n")
-    ties = [p for p in problems if p.startswith(TIE)]
-    shared = [p for p in problems if p.startswith(NOT_ONLY_ROW)]
-    assert len(ties) == 1 and len(shared) == 1, problems
-    for p in ties + shared:
-        assert "lines " in p and "move_email" not in p and "Gmail" not in p
+    assert f"{TIE}: lines 4, 7" in problems, problems
+    assert f"{NOT_ONLY_ROW}: lines 5, 8" in problems, problems
+    assert all("move_email" not in p and "Gmail" not in p for p in problems)
+
+
+def test_wrong_width_row_still_gets_the_at_check() -> None:
+    lines = read(EXAMPLE).splitlines()
+    lines[1] = "someone@example.org" + lines[1][lines[1].index(","):lines[1].rindex(",")]
+    problems = record_problems("\n".join(lines) + "\n")
+    assert "line 2: 11 cells, header has 12" in problems and "line 2: tool contains @" in problems, problems
 
 
 def test_record_level_checks() -> None:

@@ -28,13 +28,13 @@ The format is the capability `live-check-record` of this plugin's repository, Ps
 
 ## Shared columns
 
-The list is closed: exactly these ten columns, by these exact header names. A project adds its own columns under other names; it does not rename, drop or extend these. In the header row each shared column and each of the project's subject columns (see [Latest row and corrections](#latest-row-and-corrections)) appears exactly once, in any order; every header name is unique and has no leading or trailing whitespace.
+The list is closed: exactly these ten columns, by these exact header names. A project adds its own columns under other names; it does not rename, drop or extend these. In the header row each shared column and each of the project's subject columns (see [Latest row and corrections](#latest-row-and-corrections)) appears exactly once, in any order; every header name is unique, has no leading or trailing whitespace, and holds no line break or other control character.
 
 | Column | Cell |
 |---|---|
 | `when` | The moment of the run: ISO 8601 date and time with seconds and a numeric offset, `2026-12-18T15:22:00+08:00`. Fractional seconds are allowed: a dot and 1 to 6 digits (`15:22:00.250`), not a comma. The offset's hours are 00 to 23 and its minutes 00 to 59. `Z` and a missing offset are not allowed. Every row has it; a `not run` row holds the moment the row was written |
 | `duration_s` | The measured duration in seconds, a non-negative decimal number (`12.5`). Measured, never estimated: when a run's duration was not measured (for example a run backfilled from a comment that gives no duration), the cell is empty |
-| `environment` | Two or more items separated by `; `, each a component name, a space and its version, written in printable ASCII with no space, `;` or parenthesis inside either: `macOS 27.0; Mail 17.0; app 6.0.0 (abc1234)`. Name the operating system, the app the check runs against if there is one, and the project's own build; the operating system and the build are always there. The project names its build component once (for example `app`), where its guard reads it; that component's item ends with a space and its commit in parentheses, 7 to 40 hexadecimal characters. A commit on another item does not count. A row backfilled from an old record whose commit cannot be found writes `(commit unknown)` instead; every new row has the commit. A row without either is malformed |
+| `environment` | Two or more items separated by `; `, each a component name, a space and its version, written in printable ASCII with no space, `;` or parenthesis inside either: `macOS 27.0; Mail 17.0; app 6.0.0 (abc1234)`. Name the operating system, the app the check runs against if there is one, and the project's own build; the operating system and the build are always there. The project names, once where its guard reads them, its build component (for example `app`) and the closed list of operating-system names it runs on (for example `macOS`); the cell has an item whose name is in that list, and the build component's item ends with a space and its commit in parentheses, 7 to 40 hexadecimal characters. A commit on another item does not count. A row backfilled from an old record whose commit cannot be found writes `(commit unknown)` instead; every new row has the commit. A row without either is malformed |
 | `result` | One value of the closed result set (see [Results](#results)) |
 | `evidence` | A public `https://` link to the issue comment or log that shows the result: `https://`, a host name of two or more labels separated by dots (letters, digits and hyphens, a label not starting or ending with a hyphen), then optionally a port from 1 to 65535 without leading zeros (`:8443`) and then optionally a path, query or fragment starting with `/`, `?` or `#`, with no whitespace. The host is the public site serving the evidence, never the system under test (see [Privacy](#privacy)) |
 | `issue` | The tracking issue, `#N` or `owner/repo#N`, where N is a positive whole number without leading zeros (`#12`, not `#012`). Required unless `result` is `passed`; a `passed` row is allowed an empty `issue` |
@@ -68,7 +68,14 @@ A `not run` row is a placeholder, not a run, so it is the only row of its subjec
 
 In a `not run` row, `when` holds the moment the row was written and `issue` holds the tracking issue. `duration_s`, `environment`, `evidence`, `input_scale`, `difficulty`, `paths` and `steps` are empty. A `passed` or `failed` row has `environment`, `evidence`, `input_scale`, `difficulty`, `paths` and `steps` filled, and `duration_s` filled unless the duration was not measured. An `unknown` row fills each of them that it can.
 
-A past run found while backfilling whose record lacks a required cell (for example the number of steps, or a public link to the evidence) is still written: as a row with `result` `unknown`, the cells the record does not give left empty, and `issue` filled. Its `when` is the moment of the run as the record gives it, or else the moment the record was written. Do not invent a value, do not leave the run out, and do not write `not run`, because it did run. When it is the newest run of its subject, it is the latest row, so the guard reads it and an older `passed` row cannot hide it. The outcome the record reports (it may say the run failed) goes in the tracking issue.
+A past run found while backfilling whose record lacks a required cell (for example the number of steps, or a public link to the evidence) is still written: as a row with `result` `unknown`, the cells the record does not give left empty, and `issue` filled. Its `when` is the moment of the run as the record gives it, or else the moment the record was written, which is the latest the run can have happened. Do not invent a value, do not leave the run out, and do not write `not run`, because it did run. When it is the newest run of its subject, it is the latest row, so the guard reads it and an older `passed` row cannot hide it.
+
+Two consequences of the record's moment, both deliberate:
+
+- Such a row can sort after a run whose moment is known and falls before the record. The guard then reads the backfilled row as the latest and asks for an open issue and a caveat. That is the conservative direction: a run whose moment is unknown is not hidden.
+- When one record reports several runs of one subject without their own moments, write them as one `unknown` row that stands for all of them, and say so in the tracking issue. They would otherwise be rows of one subject at the same instant. This is the only exception to one row per run.
+
+Prepare a note of the outcome the record reports (it may say the run failed) for the tracking issue; posting it there is the user's decision, as for any comment.
 
 ## Latest row and corrections
 
@@ -115,7 +122,7 @@ The project's guard test regenerates it and compares, so an edit by hand or a fo
 
 The plugin enforces nothing by itself. Each project keeps a guard test, in its own language and test framework, that checks exactly these five things:
 
-1. The header row: every shared column and every subject column exactly once, every name unique, no surrounding whitespace, no `@`.
+1. The header row: every shared column and every subject column exactly once, every name unique, no surrounding whitespace, no line break or control character, no `@`.
 2. Every row and every subject: the cell formats and quoting above, the `not run` rules (the seven empty cells, and a `not run` row being the only row of its subject), no two rows of one subject at the same instant, and the `@` check.
 3. Every subject the project registers (for example every tool the code registers) has at least one row. The list of expected subjects comes from the project (its code, or a list the guard keeps), never from the record itself; otherwise a missing subject could not be noticed.
 4. A subject whose latest row is not `passed` has a tracking issue in that row that is open, and a caveat where the project describes it to its callers (for example the tool's description). A caveat that lives only in a closing comment does not count: callers never read it.
@@ -130,7 +137,7 @@ Create these tasks with TaskCreate before starting, one per row; skip none.
 | # | subject | Kind |
 |---|---|---|
 | 1 | Create the CSV with the header row (shared columns plus the project's own) | mechanical |
-| 2 | Write down the subject columns, the build component, the tier list and the path list where the guard test reads them | judgment |
+| 2 | Write down the subject columns, the build component, the operating-system names, the tier list and the path list where the guard test reads them | judgment |
 | 3 | Backfill rows from every place a live result is recorded (issues, logs, any other record), each citing where it came from; leave `duration_s` empty when the record gives no measured duration, write `(commit unknown)` when the build's commit cannot be found, and write an `unknown` row with the cells left empty when another required cell is missing (see [Not run rows](#not-run-rows)) | ⚠️ judgment: read each record in full; a result someone restated is not the result |
 | 4 | Add a `not run` row for every registered subject for which no record of a run was found | mechanical |
 | 5 | Write the guard test with the five checks above, and see it fail on a malformed row | verification |
@@ -140,12 +147,11 @@ Create these tasks with TaskCreate before starting, one per row; skip none.
 
 Before committing a row, answer each item of the part that fits with yes; fix the row if any is no.
 
-### A run row (`passed`, `failed` or `unknown`)
+### A run recorded now (`passed`, `failed` or `unknown`)
 
 - [ ] `when` has seconds and a numeric offset, and is the moment of this run.
 - [ ] `duration_s` was measured (a timer, a log), not estimated; it is empty only when nothing measured it.
-- [ ] `environment` names the operating system, the app if there is one, and the project's build with its commit (`(commit unknown)` only for a backfilled row whose commit cannot be found).
-- [ ] Every required cell is filled, or the row is a backfilled `unknown` row and the empty cells are ones its record does not give.
+- [ ] `environment` names the operating system, the app if there is one, and the project's build with its commit.
 - [ ] `result` is one of the three, and `unknown` is not standing in for a run that was not made.
 - [ ] `evidence` links to the comment or log that shows this result; the page is reachable, the link carries no token, and the page is fit to be public.
 - [ ] `issue` is filled unless the result is `passed`. If this row is the subject's latest row and is not `passed`, that issue is open; an older row keeps its issue even when it is closed.
@@ -153,6 +159,17 @@ Before committing a row, answer each item of the part that fits with yes; fix th
 - [ ] If the subject had a `not run` row, it is deleted in this commit.
 - [ ] No cell holds an address, a server name, a credential or someone else's text.
 - [ ] If the latest result of the subject is now not `passed`, the caveat is in its description.
+
+### A backfilled row (a past run found in a record)
+
+- [ ] Every cell comes from the record; none is estimated or filled from memory.
+- [ ] If the record lacks a required cell, `result` is `unknown` and exactly the cells the record does not give are empty; otherwise `result` is the one the record reports.
+- [ ] `when` is the moment of the run from the record, or else the moment the record was written; if the record reports several runs of the subject without their own moments, they are one row.
+- [ ] `environment`, when the record gives it, names the operating system and the build; `(commit unknown)` when the commit cannot be found.
+- [ ] `evidence` is the public link to the record, or empty when the record is not public.
+- [ ] `issue` is filled unless the result is `passed`. If this row is the subject's latest row and is not `passed`, that issue is open.
+- [ ] If the subject had a `not run` row, it is deleted in this commit.
+- [ ] No cell holds an address, a server name, a credential or someone else's text.
 
 ### A not run row
 
