@@ -37,9 +37,11 @@ RUN_FILLED = ("environment", "evidence", "input_scale", "difficulty", "paths", "
 
 WHEN_RE = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?[+-]([01]\d|2[0-3]):[0-5]\d")
 DURATION_RE = re.compile(r"\d+(\.\d+)?")
-ENV_ITEM_RE = re.compile(r"[^ ;]+( [^ ;]+)+")
-COMMIT_ITEM_RE = re.compile(r".* \([0-9A-Fa-f]{7,40}\)")
-EVIDENCE_RE = re.compile(r"https://[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+(/\S*)?")
+# An item is a name and a version (no space, `;` or parenthesis in either), and the build's item ends with its commit.
+ENV_ITEM_RE = re.compile(r"[^ ;()]+ [^ ;()]+( \(([0-9A-Fa-f]{7,40}|commit unknown)\))?")
+COMMIT_ITEM_RE = re.compile(r".* \(([0-9A-Fa-f]{7,40}|commit unknown)\)")
+LABEL = r"[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?"
+EVIDENCE_RE = re.compile(rf"https://{LABEL}(\.{LABEL})+(:\d+)?([/?#]\S*)?")
 ISSUE_RE = re.compile(r"(#[1-9]\d*|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[1-9]\d*)")
 SCALE_ITEM_RE = re.compile(r"\d+ [^ ;]+( [^ ;]+)*")
 STEPS_RE = re.compile(r"[1-9]\d*")
@@ -49,9 +51,10 @@ TIE = "two rows of one subject at the same instant"
 
 # --- reference checker ------------------------------------------------------
 
-def split_record(text: str) -> tuple[list[list[str]], list[str]]:
-    """RFC 4180 rows of `text`, and the quoting problems found on the way."""
+def split_record(text: str) -> tuple[list[list[str]], list[str], list[int]]:
+    """RFC 4180 rows of `text`, the quoting problems found on the way, and the line each row starts on."""
     rows: list[list[str]] = []
+    starts: list[int] = [1]
     problems: list[str] = []
     row: list[str] = []
     cell: list[str] = []
@@ -82,6 +85,7 @@ def split_record(text: str) -> tuple[list[list[str]], list[str]]:
             row.append("".join(cell)); rows.append(row)
             row, cell, closed, started = [], [], False, False
             line += 1
+            starts.append(line)
         elif ch == '"':
             if not started:
                 quoted, started = True, True
@@ -99,7 +103,7 @@ def split_record(text: str) -> tuple[list[list[str]], list[str]]:
         problems.append(f"line {line}: a quoted cell is not closed")
     if cell or row or started:
         row.append("".join(cell)); rows.append(row)
-    return rows, problems
+    return rows, problems, starts[: len(rows)]
 
 
 def header_problems(header: list[str], keys: tuple[str, ...] = EXAMPLE_KEYS) -> list[str]:
@@ -212,7 +216,7 @@ def subject_problems(rows: list[dict[str, str]], keys: tuple[str, ...]):
 def record_problems(text: str, keys=EXAMPLE_KEYS, tiers=DEFAULT_TIERS, paths=EXAMPLE_PATHS) -> list[str]:
     if text.startswith("\ufeff"):
         return ["the file starts with a byte order mark"]
-    rows, problems = split_record(text)
+    rows, problems, starts = split_record(text)
     if not rows:
         return ["the file has no header row"]
     header, body = rows[0], rows[1:]
@@ -220,7 +224,7 @@ def record_problems(text: str, keys=EXAMPLE_KEYS, tiers=DEFAULT_TIERS, paths=EXA
     if head:
         return problems + head
     records = []
-    for number, cells in enumerate(body, start=2):
+    for number, cells in zip(starts[1:], body):
         if len(cells) != len(header):
             problems.append(f"line {number}: {len(cells)} cells, header has {len(header)}")
             continue
@@ -330,11 +334,17 @@ def test_quoting(cell: str, problem: str | None) -> None:
         ("duration_s", "-1", False),
         ("duration_s", "about 10", False),
         ("environment", "macOS 27.0; app 6.0.0 (abc1234)", True),
+        ("environment", "macOS 27.0; app 6.0.0 (commit unknown)", True),
         ("environment", "macOS 27.0; app 6.0.0", False),
+        ("environment", "macOS 27.0; app (abc1234)", False),
         ("environment", "macOS", False),
         ("evidence", "http://example.org/x", False),
         ("evidence", "https:///log", False),
         ("evidence", "https://#fragment", False),
+        ("evidence", "https://-.-/log", False),
+        ("evidence", "https://example.org:8443/log", True),
+        ("evidence", "https://example.org#log", True),
+        ("evidence", "https://logs.example.org?run=42", True),
         ("issue", "owner/repo#12", True),
         ("issue", "12", False),
         ("input_scale", "120 messages; 3 recipients", True),
@@ -346,6 +356,7 @@ def test_quoting(cell: str, problem: str | None) -> None:
         ("paths", "imap,smtp", False),
         ("steps", "0", False),
         ("steps", "3", True),
+        ("steps", "03", False),
         ("steps", "3 ", False),
     ],
 )
@@ -391,30 +402,41 @@ def test_result_values(result: str, ok: bool) -> None:
 def test_skill_result_table_is_the_closed_set() -> None:
     # spec-example: live-check-record / the skill's result table lists exactly the four values
     section = skill_section("Results")
-    assert [c.strip("`") for c in first_cells(section)] == list(RESULTS)
+    assert first_cells(section) == [f"`{value}`" for value in RESULTS]
     assert "closed" in section
 
 
 # --- requirement: A check that has never run has an explicit not run row ------
 
+@pytest.mark.parametrize(
+    ("column", "cell"),
+    [("duration_s", "4"), ("environment", "macOS 27.0; app 6.0.0 (abc1234)"),
+     ("evidence", "https://example.org/x"), ("input_scale", "1 message"), ("difficulty", "single"),
+     ("paths", "imap"), ("steps", "1")],
+)
+def test_not_run_row_filled_cell(column: str, cell: str) -> None:
+    # spec-example: live-check-record / not run rows and their outcomes
+    assert row_problems(not_run_row(**{column: cell})) == [f"{column} is filled in a not run row"]
+
+
 def test_not_run_rows() -> None:
     # spec-example: live-check-record / not run rows and their outcomes
     assert row_problems(not_run_row()) == []
-    assert row_problems(not_run_row(duration_s="4")) == ["duration_s is filled in a not run row"]
     assert row_problems(not_run_row(issue="")) == ["issue"]
     assert row_problems(not_run_row(result="passed")) == list(RUN_FILLED)
 
 
 @pytest.mark.parametrize(
-    ("rows", "problem"),
-    [
-        ([not_run_row()], None),
-        ([not_run_row(), dict(example_rows()[0], tool="send_draft", account_type="iCloud")], NOT_ONLY_ROW),
-        ([not_run_row(), not_run_row(when="2026-12-19T15:22:00+08:00")], NOT_ONLY_ROW),
-    ],
+    ("case", "problem"),
+    [("one not run row", None), ("not run and passed", NOT_ONLY_ROW), ("two not run rows", NOT_ONLY_ROW)],
 )
-def test_subjects_with_a_not_run_row(rows: list[dict[str, str]], problem: str | None) -> None:
+def test_subjects_with_a_not_run_row(case: str, problem: str | None) -> None:
     # spec-example: live-check-record / subjects with a not run row and their outcomes
+    rows = {
+        "one not run row": [not_run_row()],
+        "not run and passed": [not_run_row(), dict(example_rows()[0], tool="send_draft", account_type="iCloud")],
+        "two not run rows": [not_run_row(), not_run_row(when="2026-12-19T15:22:00+08:00")],
+    }[case]
     problems = subject_problems(rows, EXAMPLE_KEYS)[1]
     if problem is None:
         assert problems == []
@@ -433,6 +455,8 @@ def test_skill_checklist_has_two_parts() -> None:
     assert "`duration_s`" in run_part
     for word in ("`duration_s`", "`environment`", "`evidence`"):
         assert word not in not_run_part, word
+    open_items = [l for l in run_part.splitlines() if l.startswith("- [ ]") and "open" in l and "`issue`" in l]
+    assert len(open_items) == 1 and "latest" in open_items[0], open_items
 
 
 # --- requirement: The latest row of a subject is the one with the greatest when
@@ -442,6 +466,7 @@ def test_skill_checklist_has_two_parts() -> None:
     [
         (["2026-12-18T10:00:00+08:00", "2026-12-18T09:00:00+00:00"], "2026-12-18T09:00:00+00:00", False),
         (["2026-12-18T10:00:00+08:00", "2026-12-18T11:00:00+08:00"], "2026-12-18T11:00:00+08:00", False),
+        (["2026-12-18T11:00:00+08:00", "2026-12-18T10:00:00+08:00"], "2026-12-18T11:00:00+08:00", False),
         (["2026-12-18T10:00:00+08:00", "2026-12-18T02:00:00+00:00"], None, True),
         (["2026-12-18T11:00:00+08:00", "2026-12-18T10:00:00+08:00", "2026-12-18T10:00:00+08:00"], None, True),
     ],
@@ -487,6 +512,13 @@ def test_addresses(column: str, cell: str, problem: str | None) -> None:
         assert problems == []
     else:
         assert problem in problems
+
+
+def test_skill_names_both_kinds_of_host() -> None:
+    # spec-example: live-check-record / the skill names both kinds of host
+    section = skill_section("Privacy")
+    for phrase in ("public link", "system under test", "`evidence` included"):
+        assert phrase in section, phrase
 
 
 def test_address_in_a_header_name() -> None:
@@ -546,6 +578,17 @@ def test_shipped_example_record() -> None:
     assert {row["result"] for row in rows} == set(RESULTS)
     assert all(row["evidence"].startswith("https://example.org/") for row in rows if row["evidence"])
     assert "example.csv" in read(SKILL)
+
+
+def test_problem_after_a_quoted_line_break_names_the_physical_line() -> None:
+    # spec-example: live-check-record / a problem after a quoted line break names the physical line
+    lines = read(EXAMPLE).splitlines()
+    lines[1] = '"append\ndraft"' + lines[1][lines[1].index(","):]
+    cells = lines[2].split(",")
+    cells[-1] = "0"
+    lines[2] = ",".join(cells)
+    problems = record_problems("\n".join(lines) + "\n")
+    assert "line 4: steps" in problems, problems
 
 
 def test_record_level_checks() -> None:

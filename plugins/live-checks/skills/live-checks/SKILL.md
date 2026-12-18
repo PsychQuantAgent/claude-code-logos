@@ -14,7 +14,7 @@ description: |
 
 A live check is a check that only runs against the real thing: a real mail server, a real app, a real device, a real service. Unit tests cannot stand in for it. This skill defines the columns every project's live-check CSV shares, the format of each cell, and the rules for writing and checking rows. A project adds its own columns (for example the tool, the access path, the account type) and keeps the file in its repository, for example `docs/live-checks.csv`.
 
-The format is the capability `live-check-record` of this plugin's repository (`docs/spectra/specs/live-check-record/spec.md`). When this file and the spec disagree, the spec wins; report the difference.
+The format is the capability `live-check-record` of this plugin's repository, PsychQuantAgent/claude-code-logos: [docs/spectra/specs/live-check-record/spec.md](https://github.com/PsychQuantAgent/claude-code-logos/blob/main/docs/spectra/specs/live-check-record/spec.md). When this file and the spec disagree, the spec wins; report the difference as an issue in that repository.
 
 ## When to use
 
@@ -34,14 +34,14 @@ The list is closed: exactly these ten columns, by these exact header names. A pr
 |---|---|
 | `when` | The moment of the run: ISO 8601 date and time with seconds and a numeric offset, `2026-12-18T15:22:00+08:00`. Fractional seconds are allowed, 1 to 6 digits. The offset's hours are 00 to 23 and its minutes 00 to 59. `Z` and a missing offset are not allowed. Every row has it; a `not run` row holds the moment the row was written |
 | `duration_s` | The measured duration in seconds, a non-negative decimal number (`12.5`). Measured, never estimated: when a run's duration was not measured (for example a run backfilled from a comment that gives no duration), the cell is empty |
-| `environment` | One or more items separated by `; `, each a component name, a space and its version: `macOS 27.0; Mail 17.0; app 6.0.0 (abc1234)`. Name the operating system, the app the check runs against if there is one, and the project's own build. The build's item ends with its commit in parentheses, 7 to 40 hexadecimal characters; a row without such an item is malformed |
+| `environment` | One or more items separated by `; `, each a component name, a space and its version, with no space, `;` or parenthesis inside either: `macOS 27.0; Mail 17.0; app 6.0.0 (abc1234)`. Name the operating system, the app the check runs against if there is one, and the project's own build. The build's item ends with a space and its commit in parentheses, 7 to 40 hexadecimal characters. A row backfilled from an old record whose commit cannot be found writes `(commit unknown)` instead; every new row has the commit. A row without either is malformed |
 | `result` | One value of the closed result set (see [Results](#results)) |
-| `evidence` | An `https://` link, with a host name, to the issue comment or log that shows the result |
+| `evidence` | A public `https://` link to the issue comment or log that shows the result: `https://`, a host name of two or more labels separated by dots (letters, digits and hyphens, a label not starting or ending with a hyphen), then optionally a port (`:8443`) and then optionally a path, query or fragment starting with `/`, `?` or `#`, with no whitespace. The host is the public site serving the evidence, never the system under test (see [Privacy](#privacy)) |
 | `issue` | The tracking issue, `#N` or `owner/repo#N`. Required unless `result` is `passed`; a `passed` row is allowed an empty `issue` |
 | `input_scale` | How much the run handled: one or more items separated by `; `, each a whole number, a space and a unit that holds no `;`: `120 messages; 3 recipients`, `2 criteria`, `48213 bytes` |
 | `difficulty` | One tier of the project's closed tier list (see [Difficulty tiers and paths](#difficulty-tiers-and-paths)) |
 | `paths` | The access paths the run went through, names from the project's closed path list, separated by `; ` in the order the run used them: `local; imap` |
-| `steps` | How many steps the run went through, a positive whole number |
+| `steps` | How many steps the run went through, a positive whole number written without leading zeros (`3`, not `03`) |
 
 No cell has leading or trailing whitespace. The file is UTF-8 without a byte order mark, comma-separated, with RFC 4180 quoting (a cell that holds a comma or a quote is enclosed in quotes, and a quote inside it is doubled; a quote in a cell that is not enclosed in quotes is malformed), and the header row comes first. A row whose `result` is not one of the four values is malformed, and its other cells are still checked as a run row's.
 
@@ -88,9 +88,14 @@ A project uses this list or replaces it with its own closed list, and keeps its 
 
 ## Privacy
 
-The record and anything generated from it can be public. No cell and no header name holds an account address, a server or host name, a credential, or third-party content. Write types instead: `iCloud`, `Gmail`, `Exchange`; `IMAP server`, not its host name.
+The record and anything generated from it can be public. Two kinds of host are kept apart:
 
-The guard test rejects any header name, and any cell other than `evidence`, that contains `@`. That catches addresses only. Server names, credentials, third-party text, and an evidence link that carries a token or leads to a page not fit to be public are kept out by the person or session writing the row.
+- The `evidence` cell holds a public link. Its host is the public site that serves the evidence, for example a code host's issue comment or a public log.
+- The host of the system under test (the mail server, the domain an account lives on) is written in no cell, `evidence` included. Write its type instead: `iCloud`, `Gmail`, `Exchange`; `IMAP server`, not its host name.
+
+No cell and no header name holds an account address, a credential, or third-party content either.
+
+The guard test rejects any header name, and any cell other than `evidence`, that contains `@`. That catches addresses only. The host of the system under test, credentials, third-party text, and an evidence link that carries a token or leads to a page not fit to be public are kept out by the person or session writing the row.
 
 ## Generated pages
 
@@ -122,7 +127,7 @@ Create these tasks with TaskCreate before starting, one per row; skip none.
 |---|---|---|
 | 1 | Create the CSV with the header row (shared columns plus the project's own) | mechanical |
 | 2 | Write down the subject columns, the tier list and the path list where the guard test reads them | judgment |
-| 3 | Backfill rows from live results already recorded on issues, each citing the comment it came from; leave `duration_s` empty when the comment gives no measured duration | ⚠️ judgment: read each comment in full; a result someone restated is not the result |
+| 3 | Backfill rows from live results already recorded on issues, each citing the comment it came from; leave `duration_s` empty when the comment gives no measured duration, and write `(commit unknown)` when the build's commit cannot be found | ⚠️ judgment: read each comment in full; a result someone restated is not the result |
 | 4 | Add a `not run` row for every registered subject that still has no row after the backfill | mechanical |
 | 5 | Write the guard test with the five checks above, and see it fail on a malformed row | verification |
 | 6 | If a page is generated, add its command and the comparison to the guard test | mechanical |
@@ -135,10 +140,10 @@ Before committing a row, answer each item of the part that fits with yes; fix th
 
 - [ ] `when` has seconds and a numeric offset, and is the moment of this run.
 - [ ] `duration_s` was measured (a timer, a log), not estimated; it is empty only when nothing measured it.
-- [ ] `environment` names the operating system, the app if there is one, and the project's build with its commit.
+- [ ] `environment` names the operating system, the app if there is one, and the project's build with its commit (`(commit unknown)` only for a backfilled row whose commit cannot be found).
 - [ ] `result` is one of the three, and `unknown` is not standing in for a run that was not made.
 - [ ] `evidence` links to the comment or log that shows this result; the page is reachable, the link carries no token, and the page is fit to be public.
-- [ ] `issue` is filled unless the result is `passed`, and that issue is open.
+- [ ] `issue` is filled unless the result is `passed`. If this row is the subject's latest row and is not `passed`, that issue is open; an older row keeps its issue even when it is closed.
 - [ ] `input_scale`, `difficulty`, `paths` and `steps` describe this run, from the project's lists.
 - [ ] If the subject had a `not run` row, it is deleted in this commit.
 - [ ] No cell holds an address, a server name, a credential or someone else's text.
