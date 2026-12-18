@@ -122,7 +122,9 @@ def header_problems(header: list[str], keys: tuple[str, ...] = EXAMPLE_KEYS) -> 
             problems.append(f"{name} is missing")
     seen: set[str] = set()
     for column, name in enumerate(header, start=1):
-        if name in seen:
+        if name == "":
+            problems.append(f"the header name in column {column} is empty")
+        elif name in seen:
             problems.append(f"the header name in column {column} appears twice")
         seen.add(name)
         if name != name.strip():
@@ -267,20 +269,33 @@ def record_problems(text: str, keys=EXAMPLE_KEYS, tiers=DEFAULT_TIERS, paths=EXA
         return f"line {starts[row_index]}: {name_of(column)}"
 
     problems = [f"{where(r, c)}: {text_}" for r, c, text_ in quoting] + head
-    evidence_column = header.index("evidence") + 1 if "evidence" in header else None
+    # The evidence exemption needs a header whose names can be trusted.
+    evidence_column = header.index("evidence") + 1 if names_ok and "evidence" in header else None
+    # Where a shared or subject column sits: its first position among the header names.
+    positions = {name: header.index(name) + 1 for name in SHARED + keys if name in header}
     records, record_lines = [], []
     for number, cells in zip(starts[1:], body):
-        if not names_ok or len(cells) != len(header):
-            if len(cells) != len(header):
-                problems.append(f"line {number}: {len(cells)} cells, header has {len(header)}")
-            problems += [f"line {number}: {name_of(column)} contains @"
-                         for column, cell in enumerate(cells, start=1)
-                         if column != evidence_column and "@" in cell]
+        if names_ok and len(cells) == len(header):
+            row = dict(zip(header, cells))
+            records.append(row)
+            record_lines.append(number)
+            problems += [f"line {number}: {p}" for p in row_problems(row, tiers, paths, build, os_names)]
             continue
-        row = dict(zip(header, cells))
-        records.append(row)
-        record_lines.append(number)
-        problems += [f"line {number}: {p}" for p in row_problems(row, tiers, paths, build, os_names)]
+        if len(cells) != len(header):
+            problems.append(f"line {number}: {len(cells)} cells, header has {len(header)}")
+        problems += [f"line {number}: {name_of(column)} contains @"
+                     for column, cell in enumerate(cells, start=1)
+                     if column != evidence_column and "@" in cell]
+        # Check the cells that can still be placed under a shared or subject column, naming them by number.
+        placed = {name: cells[pos - 1] for name, pos in positions.items() if pos <= len(cells)}
+        if all(name in placed for name in SHARED):
+            row = {name: placed.get(name, "") for name in SHARED + keys}
+            for problem in row_problems(row, tiers, paths, build, os_names):
+                if " contains @" in problem:
+                    continue  # reported above by column
+                column_name = re.match(r"[a-z_]+", problem).group(0)
+                if column_name in positions:
+                    problems.append(f"line {number}: column {positions[column_name]}: {problem}")
     problems += subject_problems(records, keys, record_lines)[1]
     return problems
 
@@ -361,6 +376,8 @@ def test_main_spec_keeps_the_quoting_examples_under_their_scenario() -> None:
          ["the header name in column 13 holds a line break or control character"]),
         ("tool,account_type,when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths,steps,no\u2028te",
          ["the header name in column 13 holds a line break or control character"]),
+        ("tool,account_type,when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths,steps,",
+         ["the header name in column 13 is empty"]),
     ],
 )
 def test_header_rows(header: str, expected: list[str]) -> None:
@@ -404,10 +421,13 @@ def test_quoting(cell: str, problem: str | None) -> None:
         ("when", "2026-12-18T15:22:00,250+08:00", False),
         ("when", "2026-12-18T15:22:00+0800", False),
         ("when", "20261218T152200+0800", False),
+        ("when", "2016-12-31T23:59:60+00:00", False),
         ("duration_s", "12.5", True),
         ("duration_s", "", True),
         ("duration_s", "-1", False),
         ("duration_s", "about 10", False),
+        ("duration_s", ".5", False),
+        ("duration_s", "0.5", True),
         ("environment", "macOS 27.0; app 6.0.0 (abc1234)", True),
         ("environment", "macOS 27.0; app 6.0.0 (commit unknown)", True),
         ("environment", "macOS 27.0; app 6.0.0", False),
@@ -593,7 +613,9 @@ def test_skill_checklist_has_three_parts() -> None:
         assert word not in not_run_part, word
     assert "`result` is `not run`" in not_run_part
     assert "`unknown`" in back_part and "the record" in back_part and "is not written" in back_part
-    assert "when there is one" in now_part
+    assert "same instant" in back_part
+    assert "when there is one" in now_part and "could not be established" in now_part
+    assert "no live result in the record" in not_run_part
     for part in (now_part, back_part):
         open_items = [l for l in part.splitlines() if l.startswith("- [ ]") and "open" in l and "`issue`" in l]
         assert len(open_items) == 1 and "latest" in open_items[0], open_items
@@ -688,6 +710,7 @@ def test_skill_names_the_guard_checks() -> None:
     text = read(SKILL)
     for phrase in ("never edited by hand", "regenerates it and compares", "needs the network", "not optional"):
         assert phrase in text, phrase
+    assert "the user's decision" in skill_section("Generated pages")
 
 
 # --- requirement: The plugin states what it rests on and its testable claim --
@@ -707,6 +730,8 @@ def test_readme_row_and_skill_state_evidence_and_claim() -> None:
     text = read(SKILL)
     assert "Testable claim" in text
     assert "not been measured" in text
+    claim = skill_section("Testable claim")
+    assert "timed" in claim
 
 
 # --- requirement: The example record passes the reference checker ------------
@@ -785,6 +810,41 @@ def test_columns_by_number_after_a_header_quoting_problem() -> None:
     assert "the header name in column 1: text after the closing quote" in problems, problems
     assert "line 2: column 1: a quote in a cell that is not enclosed in quotes" in problems, problems
     assert not any(p.startswith("line 2: tool") for p in problems), problems
+
+
+def test_a_header_problem_does_not_stop_the_cell_checks() -> None:
+    # spec-example: live-check-record / a header problem does not stop the cell checks
+    lines = read(EXAMPLE).splitlines()
+    lines[0] = lines[0] + ",note "
+    lines[1:] = [l + "," for l in lines[1:]]
+    cells = lines[1].split(",")
+    cells[11] = "0"
+    lines[1] = ",".join(cells)
+    problems = record_problems("\n".join(lines) + "\n")
+    assert "the header name in column 13 has surrounding whitespace" in problems, problems
+    assert "line 2: column 12: steps" in problems, problems
+
+
+def test_quoted_header_line_break_through_the_parser() -> None:
+    # spec-example: live-check-record / a quoted header line break read through the parser
+    lines = read(EXAMPLE).splitlines()
+    lines[0] = lines[0] + ',"no\nte"'
+    lines[1:] = [l + "," for l in lines[1:]]
+    problems = record_problems("\n".join(lines) + "\n")
+    assert "the header name in column 13 holds a line break or control character" in problems, problems
+
+
+def test_no_evidence_exemption_after_a_header_quoting_problem() -> None:
+    lines = read(EXAMPLE).splitlines()
+    header = lines[0].split(",")
+    position = header.index("evidence")
+    header[position] = '"evid"ence'
+    lines[0] = ",".join(header)
+    cells = lines[1].split(",")
+    cells[position] = "https://example.org/@someone"
+    lines[1] = ",".join(cells)
+    problems = record_problems("\n".join(lines) + "\n")
+    assert f"line 2: column {position + 1} contains @" in problems, problems
 
 
 def test_record_level_checks() -> None:
