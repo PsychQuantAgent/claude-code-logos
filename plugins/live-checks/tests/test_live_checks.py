@@ -1,7 +1,8 @@
 """Checks for the live-check record (spec: live-check-record, #55).
 
-The reference checker below is written from the spec, not from the skill, so a
-skill whose text drifts from the spec is caught by the tests that read it. A
+The reference checker below is written from the spec, not from the skill. The
+tests compare the skill with the spec only where they read the skill (its tables
+and the phrases each spec example names); other prose is checked by review. A
 project writes its own guard test in its own language from the rules in the
 skill; this checker exists only to test the format here. Run with:
 
@@ -49,7 +50,7 @@ ENV_ITEM_RE = re.compile(rf"{ENV_TOKEN} {ENV_TOKEN}( \(([0-9A-Fa-f]{{7,40}}|unkn
 COMMIT_SUFFIX_RE = re.compile(r" \(([0-9A-Fa-f]{7,40}|unknown)\)$")
 PORT = r"(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3})"
 LABEL = r"[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?"
-EVIDENCE_RE = re.compile(rf"https://{LABEL}(\.{LABEL})+(:{PORT})?([/?#]\S*)?")
+EVIDENCE_RE = re.compile(rf"https://{LABEL}(\.{LABEL})+(:{PORT})?([/?#][^\s\x00-\x1f\x7f]*)?")
 ISSUE_RE = re.compile(r"(#[1-9][0-9]*|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[1-9][0-9]*)", re.ASCII)
 SCALE_ITEM_RE = re.compile(r"[0-9]+ [^\s;]+( [^\s;]+)*")
 STEPS_RE = re.compile(r"[1-9][0-9]*")
@@ -286,8 +287,9 @@ def record_problems(text: str, keys=EXAMPLE_KEYS, tiers=DEFAULT_TIERS, paths=EXA
     if text.startswith("\ufeff"):
         return ["the file starts with a byte order mark"]
     rows, quoting, starts = split_record(text)
+    path_list = ["the path list names a path holding ;"] if any(";" in path for path in paths) else []
     if not rows:
-        return ["the file has no header row"]
+        return ["the file has no header row"] + path_list
     header, body = rows[0], rows[1:]
     head = header_problems(header, keys)
     # A header name names cells only when the whole header row is free of problems, quoting included.
@@ -301,12 +303,14 @@ def record_problems(text: str, keys=EXAMPLE_KEYS, tiers=DEFAULT_TIERS, paths=EXA
             return f"the header name in column {column}"
         return f"line {starts[row_index]}: {name_of(column)}"
 
-    problems = [f"{where(r, c)}: {text_}" for r, c, text_ in quoting] + head
-    if any(";" in path for path in paths):
-        problems.append("the path list names a path holding ;")
+    problems = [f"{where(r, c)}: {text_}" for r, c, text_ in quoting] + head + path_list
     # Header columns that have a problem of their own (quoting, whitespace, @, control character, empty, repeated):
     # their text is not read as a column meaning.
     bad_columns = {c for r, c, _ in quoting if r == 0} | header_bad_columns(header)
+    # A shared header name that appears more than once and has no other problem: each copy keeps its column's format.
+    repeated = {c: name for c, name in enumerate(header, start=1)
+                if name in SHARED and header.count(name) > 1 and c not in {qc for qr, qc, _ in quoting if qr == 0}
+                and header_bad_columns([name]) == set()}
     records, record_lines = [], []
     for number, cells in zip(starts[1:], body):
         if names_ok and len(cells) == len(header):
@@ -336,6 +340,10 @@ def record_problems(text: str, keys=EXAMPLE_KEYS, tiers=DEFAULT_TIERS, paths=EXA
         for column, rest in row_problem_pairs(by_name, tiers, paths, build, os_names, present=present):
             if column in number_of:
                 problems.append(_named(number, number_of[column], column, rest, names_ok))
+        for column, name in repeated.items():
+            if column <= len(cells) and cells[column - 1] != "" and \
+                    not format_ok(name, cells[column - 1], tiers, paths, build, os_names):
+                problems.append(f"line {number}: column {column}: {name}")
         # A row whose subject is known enters the subject checks with whatever of when and result it has.
         if all(name in by_name for name in keys):
             records.append({name: by_name.get(name, "") for name in keys + ("when", "result")})
@@ -369,7 +377,7 @@ def first_cells(section: str) -> list[str]:
     start = next(i for i in range(1, len(lines)) if delimiter.fullmatch(lines[i]) and "|" in lines[i - 1]) - 1
     rows = []
     # A blank line, or the start of another block (a quote, a heading, a list item, a code fence), ends the table.
-    block_start = re.compile(r"\s*(>|#{1,6}\s|[-*+]\s|[0-9]+[.)]\s|```|~~~)")
+    block_start = re.compile(r"\s*(>|#{1,6}\s|[-*+]\s|[0-9]+[.)]\s|```|~~~|<!--|</?[A-Za-z])")
     for line in lines[start:]:
         if not line.strip() or block_start.match(line):
             break
@@ -472,6 +480,7 @@ def test_quoting(cell: str, problem: str | None) -> None:
         ("when", "2026-12-18T15:22:00+00:00", True),
         ("when", "2026-352T15:22:00+08:00", False),
         ("when", "2026-W51-5T15:22:00+08:00", False),
+        ("when", "2026-12-18T24:00:00+00:00", False),
         ("duration_s", "12.5", True),
         ("duration_s", "", True),
         ("duration_s", "-1", False),
@@ -559,6 +568,35 @@ def test_a_path_list_naming_a_path_with_a_semicolon_is_reported() -> None:
     # spec-example: live-check-record / cells and their outcomes
     problems = record_problems(read(EXAMPLE), paths=("local", "imap", "smtp", "local; imap"))
     assert "the path list names a path holding ;" in problems, problems
+
+
+def test_evidence_rejects_a_control_character() -> None:
+    # spec-example: live-check-record / cells and their outcomes
+    for ch in ("\x00", "\x07", "\x7f"):
+        row = dict(example_rows()[0], evidence=f"https://example.org/issues/1{ch}x")
+        assert row_problems(row) == ["evidence"], repr(ch)
+
+
+def test_the_skill_says_the_os_and_build_items_differ() -> None:
+    # spec-example: live-check-record / cells and their outcomes
+    row = next(l for l in skill_section("Shared columns").splitlines() if l.startswith("| `environment`"))
+    assert "two different items" in row
+
+
+def test_the_path_list_is_checked_on_a_headerless_record() -> None:
+    assert "the path list names a path holding ;" in record_problems("", paths=("local; imap",))
+
+
+def test_a_repeated_shared_header_still_checks_its_cells() -> None:
+    # spec-example: live-check-record / a repeated shared header still checks its cells
+    lines = read(EXAMPLE).splitlines()
+    lines[0] += ",steps"
+    lines[1:] = [l + ",1" for l in lines[1:]]
+    lines[1] = lines[1][:-1] + "0"
+    problems = record_problems("\n".join(lines) + "\n")
+    assert "the header name in column 13 appears twice" in problems, problems
+    assert "line 2: column 13: steps" in problems, problems
+    assert not any(p.startswith("line 3:") for p in problems), problems
 
 
 def test_a_path_name_holding_a_semicolon() -> None:
@@ -677,7 +715,8 @@ def test_skill_checklist_has_two_parts() -> None:
     assert not any("backfilled" in t for t in titles)
     now_part = next(p for p, t in zip(parts, titles) if "now" in t)
     not_run_part = next(p for p, t in zip(parts, titles) if "not run" in t)
-    for phrase in ("when there is one", "could not be established", "even if a private log", "posted", "system under test",
+    for phrase in ("when there is one", "could not be established", "its public log when there is one",
+                   "even if a private log", "posted", "system under test",
                    "`(unknown)`"):
         assert phrase in now_part, phrase
     open_items = [l for l in now_part.splitlines() if l.startswith("- [ ]") and "open" in l and "`issue`" in l]
@@ -773,7 +812,8 @@ def test_skill_names_the_guard_checks() -> None:
     assert "header row" in item[1]
     assert "the only row of its subject" in item[2] and "same instant" in item[2]
     assert "has at least one row" in item[3] and "never from the record" in item[3]
-    assert "latest row" in item[4] and "that is open" in item[4] and "a caveat" in item[4]
+    assert "whose latest row is not `passed` has a tracking issue in that row that is open" in item[4]
+    assert "a caveat" in item[4]
     assert "generated page" in item[5]
     text = read(SKILL)
     for phrase in ("never edited by hand", "regenerates it and compares", "needs the network", "not optional"):
@@ -998,6 +1038,15 @@ def test_the_skill_states_the_calendar_date_and_drops_the_wiki_claim() -> None:
     assert "calendar date" in text and "`2026-352`" in text and "`2026-W51-5`" in text
     assert "A wiki is a separate repository" not in text
     assert "drifts from the spec fails the tests" not in read(Path(SKILL).parents[2] / "CLAUDE.md")
+
+
+def test_first_cells_stops_at_an_html_comment() -> None:
+    table = "| a | b |\n|---|---|\n| `x` | 1 |\n<!-- end of table -->\n"
+    assert first_cells(table) == ["`x`"]
+
+
+def test_the_module_docstring_does_not_promise_drift_detection() -> None:
+    assert "drifts from the spec is caught" not in " ".join((__doc__ or "").split())
 
 
 def test_first_cells_reads_a_one_cell_row_without_a_pipe() -> None:
