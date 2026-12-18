@@ -153,9 +153,10 @@ def environment_ok(cell: str, build: str = EXAMPLE_BUILD, os_names: tuple[str, .
     parts = items(cell)
     if len(parts) < 2 or not all(ENV_ITEM_RE.fullmatch(p) for p in parts):
         return False
-    if not any(p.split(" ", 1)[0] in os_names for p in parts):
-        return False
     builds = [p for p in parts if p.split(" ", 1)[0] == build]
+    # The operating-system item and the build item are two different items.
+    if not any(p.split(" ", 1)[0] in os_names for p in parts if p not in builds):
+        return False
     return len(builds) == 1 and bool(COMMIT_SUFFIX_RE.search(builds[0])) and \
         not any(COMMIT_SUFFIX_RE.search(p) for p in parts if p not in builds)
 
@@ -301,6 +302,8 @@ def record_problems(text: str, keys=EXAMPLE_KEYS, tiers=DEFAULT_TIERS, paths=EXA
         return f"line {starts[row_index]}: {name_of(column)}"
 
     problems = [f"{where(r, c)}: {text_}" for r, c, text_ in quoting] + head
+    if any(";" in path for path in paths):
+        problems.append("the path list names a path holding ;")
     # Header columns that have a problem of their own (quoting, whitespace, @, control character, empty, repeated):
     # their text is not read as a column meaning.
     bad_columns = {c for r, c, _ in quoting if r == 0} | header_bad_columns(header)
@@ -365,8 +368,10 @@ def first_cells(section: str) -> list[str]:
     delimiter = re.compile(r"\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?\s*")
     start = next(i for i in range(1, len(lines)) if delimiter.fullmatch(lines[i]) and "|" in lines[i - 1]) - 1
     rows = []
+    # A blank line, or the start of another block (a quote, a heading, a list item, a code fence), ends the table.
+    block_start = re.compile(r"\s*(>|#{1,6}\s|[-*+]\s|[0-9]+[.)]\s|```|~~~)")
     for line in lines[start:]:
-        if not line.strip():
+        if not line.strip() or block_start.match(line):
             break
         rows.append(line)
     return [r.strip().removeprefix("|").split("|")[0].strip() for r in rows[2:]]
@@ -465,6 +470,8 @@ def test_quoting(cell: str, problem: str | None) -> None:
         ("when", "2016-12-31T23:59:60+00:00", False),
         ("when", "2026-12-18T15:22:00-00:00", False),
         ("when", "2026-12-18T15:22:00+00:00", True),
+        ("when", "2026-352T15:22:00+08:00", False),
+        ("when", "2026-W51-5T15:22:00+08:00", False),
         ("duration_s", "12.5", True),
         ("duration_s", "", True),
         ("duration_s", "-1", False),
@@ -540,6 +547,18 @@ def test_whole_record_takes_the_projects_os_list(os_names: tuple[str, ...], ok: 
     lines[1] = lines[1].replace("macOS 27.0; app 6.0.0 (3f2c1ab)", "Linux 6.12; app 6.0.0 (abc1234)")
     problems = [p for p in record_problems("\n".join(lines) + "\n", os_names=os_names) if p.startswith("line 2:")]
     assert problems == ([] if ok else ["line 2: environment"]), problems
+
+
+def test_one_item_is_not_both_the_os_and_the_build() -> None:
+    # spec-example: live-check-record / the build component is the project's
+    row = dict(example_rows()[0], environment="macOS 6.0.0 (abc1234); Mail 17.0")
+    assert row_problems(row, build="macOS", os_names=("macOS",)) == ["environment"]
+
+
+def test_a_path_list_naming_a_path_with_a_semicolon_is_reported() -> None:
+    # spec-example: live-check-record / cells and their outcomes
+    problems = record_problems(read(EXAMPLE), paths=("local", "imap", "smtp", "local; imap"))
+    assert "the path list names a path holding ;" in problems, problems
 
 
 def test_a_path_name_holding_a_semicolon() -> None:
@@ -658,7 +677,8 @@ def test_skill_checklist_has_two_parts() -> None:
     assert not any("backfilled" in t for t in titles)
     now_part = next(p for p, t in zip(parts, titles) if "now" in t)
     not_run_part = next(p for p, t in zip(parts, titles) if "not run" in t)
-    for phrase in ("when there is one", "could not be established", "no log", "posted", "system under test"):
+    for phrase in ("when there is one", "could not be established", "even if a private log", "posted", "system under test",
+                   "`(unknown)`"):
         assert phrase in now_part, phrase
     open_items = [l for l in now_part.splitlines() if l.startswith("- [ ]") and "open" in l and "`issue`" in l]
     assert len(open_items) == 1 and "latest" in open_items[0], open_items
@@ -726,7 +746,8 @@ def test_addresses(column: str, cell: str, problem: str | None) -> None:
 def test_skill_names_both_kinds_of_host() -> None:
     # spec-example: live-check-record / the skill names both kinds of host
     section = skill_section("Privacy")
-    for phrase in ("public link", "system under test", "`evidence` included", "no header name"):
+    for phrase in ("public link", "system under test", "`evidence` included", "no header name",
+                   "all text of a generated page"):
         assert phrase in section, phrase
 
 
@@ -752,7 +773,7 @@ def test_skill_names_the_guard_checks() -> None:
     assert "header row" in item[1]
     assert "the only row of its subject" in item[2] and "same instant" in item[2]
     assert "has at least one row" in item[3] and "never from the record" in item[3]
-    assert "that is open" in item[4] and "a caveat" in item[4]
+    assert "latest row" in item[4] and "that is open" in item[4] and "a caveat" in item[4]
     assert "generated page" in item[5]
     text = read(SKILL)
     for phrase in ("never edited by hand", "regenerates it and compares", "needs the network", "not optional"):
@@ -963,6 +984,20 @@ def test_short_rows_enter_the_subject_checks_their_cells_allow() -> None:
     lines.append(move.rsplit(",", 1)[0])  # the same run without its trailing result cell
     problems = record_problems("\n".join(lines) + "\n")
     assert f"{TIE}: lines 4, 7" in problems, problems
+
+
+def test_first_cells_stops_at_a_block_after_the_table() -> None:
+    table = "| a | b |\n|---|---|\n| `x` | 1 |\n> a quote\n# a heading\n"
+    assert first_cells(table) == ["`x`"]
+    table = "| a | b |\n|---|---|\n| `x` | 1 |\n- a list item\n"
+    assert first_cells(table) == ["`x`"]
+
+
+def test_the_skill_states_the_calendar_date_and_drops_the_wiki_claim() -> None:
+    text = read(SKILL)
+    assert "calendar date" in text and "`2026-352`" in text and "`2026-W51-5`" in text
+    assert "A wiki is a separate repository" not in text
+    assert "drifts from the spec fails the tests" not in read(Path(SKILL).parents[2] / "CLAUDE.md")
 
 
 def test_first_cells_reads_a_one_cell_row_without_a_pipe() -> None:
