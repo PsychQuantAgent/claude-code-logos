@@ -12,6 +12,7 @@ from __future__ import annotations
 import csv
 import io
 import re
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 
@@ -128,7 +129,7 @@ def header_problems(header: list[str], keys: tuple[str, ...] = EXAMPLE_KEYS) -> 
             problems.append(f"the header name in column {column} has surrounding whitespace")
         if "@" in name:
             problems.append(f"the header name in column {column} contains @")
-        if any(ord(ch) < 0x20 or ord(ch) == 0x7f for ch in name):
+        if any(unicodedata.category(ch) in ("Cc", "Zl", "Zp") for ch in name):
             problems.append(f"the header name in column {column} holds a line break or control character")
     return problems
 
@@ -157,13 +158,14 @@ def environment_ok(cell: str, build: str = EXAMPLE_BUILD, os_names: tuple[str, .
         not any(COMMIT_SUFFIX_RE.search(p) for p in parts if p not in builds)
 
 
-def format_ok(column: str, cell: str, tiers: tuple[str, ...], paths: tuple[str, ...], build: str = EXAMPLE_BUILD) -> bool:
+def format_ok(column: str, cell: str, tiers: tuple[str, ...], paths: tuple[str, ...], build: str = EXAMPLE_BUILD,
+              os_names: tuple[str, ...] = EXAMPLE_OS) -> bool:
     if column == "when":
         return instant(cell) is not None
     if column == "duration_s":
         return bool(DURATION_RE.fullmatch(cell))
     if column == "environment":
-        return environment_ok(cell, build)
+        return environment_ok(cell, build, os_names)
     if column == "result":
         return cell in RESULTS
     if column == "evidence":
@@ -181,7 +183,8 @@ def format_ok(column: str, cell: str, tiers: tuple[str, ...], paths: tuple[str, 
     raise ValueError(column)
 
 
-def row_problems(row: dict[str, str], tiers=DEFAULT_TIERS, paths=EXAMPLE_PATHS, build=EXAMPLE_BUILD) -> list[str]:
+def row_problems(row: dict[str, str], tiers=DEFAULT_TIERS, paths=EXAMPLE_PATHS, build=EXAMPLE_BUILD,
+                 os_names=EXAMPLE_OS) -> list[str]:
     problems = []
     for column, cell in row.items():
         if cell != cell.strip():
@@ -211,7 +214,7 @@ def row_problems(row: dict[str, str], tiers=DEFAULT_TIERS, paths=EXAMPLE_PATHS, 
         if not cell:
             if result != "unknown":
                 problems.append(column)
-        elif not format_ok(column, cell, tiers, paths, build):
+        elif not format_ok(column, cell, tiers, paths, build, os_names):
             problems.append(column)
     return problems
 
@@ -243,7 +246,8 @@ def subject_problems(rows: list[dict[str, str]], keys: tuple[str, ...], lines: l
     return latest, problems
 
 
-def record_problems(text: str, keys=EXAMPLE_KEYS, tiers=DEFAULT_TIERS, paths=EXAMPLE_PATHS, build=EXAMPLE_BUILD) -> list[str]:
+def record_problems(text: str, keys=EXAMPLE_KEYS, tiers=DEFAULT_TIERS, paths=EXAMPLE_PATHS, build=EXAMPLE_BUILD,
+                    os_names=EXAMPLE_OS) -> list[str]:
     if text.startswith("\ufeff"):
         return ["the file starts with a byte order mark"]
     rows, quoting, starts = split_record(text)
@@ -251,27 +255,32 @@ def record_problems(text: str, keys=EXAMPLE_KEYS, tiers=DEFAULT_TIERS, paths=EXA
         return ["the file has no header row"]
     header, body = rows[0], rows[1:]
     head = header_problems(header, keys)
+    # A header name names cells only when the whole header row is free of problems, quoting included.
+    names_ok = not head and not any(r == 0 for r, _, _ in quoting)
+
+    def name_of(column: int) -> str:
+        return header[column - 1] if names_ok and column <= len(header) else f"column {column}"
 
     def where(row_index: int, column: int) -> str:
         if row_index == 0:
             return f"the header name in column {column}"
-        name = header[column - 1] if not head and column <= len(header) else f"column {column}"
-        return f"line {starts[row_index]}: {name}"
+        return f"line {starts[row_index]}: {name_of(column)}"
 
-    problems = [f"{where(r, c)}: {text_}" for r, c, text_ in quoting]
-    if head:
-        return problems + head
+    problems = [f"{where(r, c)}: {text_}" for r, c, text_ in quoting] + head
+    evidence_column = header.index("evidence") + 1 if "evidence" in header else None
     records, record_lines = [], []
     for number, cells in zip(starts[1:], body):
-        if len(cells) != len(header):
-            problems.append(f"line {number}: {len(cells)} cells, header has {len(header)}")
-            problems += [f"line {number}: {column} contains @"
-                         for column, cell in zip(header, cells) if column != "evidence" and "@" in cell]
+        if not names_ok or len(cells) != len(header):
+            if len(cells) != len(header):
+                problems.append(f"line {number}: {len(cells)} cells, header has {len(header)}")
+            problems += [f"line {number}: {name_of(column)} contains @"
+                         for column, cell in enumerate(cells, start=1)
+                         if column != evidence_column and "@" in cell]
             continue
         row = dict(zip(header, cells))
         records.append(row)
         record_lines.append(number)
-        problems += [f"line {number}: {p}" for p in row_problems(row, tiers, paths, build)]
+        problems += [f"line {number}: {p}" for p in row_problems(row, tiers, paths, build, os_names)]
     problems += subject_problems(records, keys, record_lines)[1]
     return problems
 
@@ -350,6 +359,8 @@ def test_main_spec_keeps_the_quoting_examples_under_their_scenario() -> None:
          ["the header name in column 13 has surrounding whitespace"]),
         ("tool,account_type,when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths,steps,no\nte",
          ["the header name in column 13 holds a line break or control character"]),
+        ("tool,account_type,when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths,steps,no\u2028te",
+         ["the header name in column 13 holds a line break or control character"]),
     ],
 )
 def test_header_rows(header: str, expected: list[str]) -> None:
@@ -391,6 +402,8 @@ def test_quoting(cell: str, problem: str | None) -> None:
         ("when", "2026-12-18T15:22:00", False),
         ("when", "2026-12-18", False),
         ("when", "2026-12-18T15:22:00,250+08:00", False),
+        ("when", "2026-12-18T15:22:00+0800", False),
+        ("when", "20261218T152200+0800", False),
         ("duration_s", "12.5", True),
         ("duration_s", "", True),
         ("duration_s", "-1", False),
@@ -454,6 +467,15 @@ def test_build_component_is_the_projects(build: str, ok: bool) -> None:
     assert (problems == []) == ok, problems
     if not ok:
         assert problems == ["environment"]
+
+
+@pytest.mark.parametrize(("os_names", "ok"), [(("Linux",), True), (("macOS",), False)])
+def test_whole_record_takes_the_projects_os_list(os_names: tuple[str, ...], ok: bool) -> None:
+    # spec-example: live-check-record / the build component is the project's
+    lines = read(EXAMPLE).splitlines()
+    lines[1] = lines[1].replace("macOS 27.0; app 6.0.0 (3f2c1ab)", "Linux 6.12; app 6.0.0 (abc1234)")
+    problems = [p for p in record_problems("\n".join(lines) + "\n", os_names=os_names) if p.startswith("line 2:")]
+    assert problems == ([] if ok else ["line 2: environment"]), problems
 
 
 def test_unknown_result_keeps_checking() -> None:
@@ -570,7 +592,8 @@ def test_skill_checklist_has_three_parts() -> None:
     for word in ("`duration_s`", "`environment`", "`evidence`"):
         assert word not in not_run_part, word
     assert "`result` is `not run`" in not_run_part
-    assert "`unknown`" in back_part and "the record" in back_part
+    assert "`unknown`" in back_part and "the record" in back_part and "is not written" in back_part
+    assert "when there is one" in now_part
     for part in (now_part, back_part):
         open_items = [l for l in part.splitlines() if l.startswith("- [ ]") and "open" in l and "`issue`" in l]
         assert len(open_items) == 1 and "latest" in open_items[0], open_items
@@ -735,6 +758,33 @@ def test_wrong_width_row_still_gets_the_at_check() -> None:
     lines[1] = "someone@example.org" + lines[1][lines[1].index(","):lines[1].rindex(",")]
     problems = record_problems("\n".join(lines) + "\n")
     assert "line 2: 11 cells, header has 12" in problems and "line 2: tool contains @" in problems, problems
+
+
+def test_at_check_beyond_the_header_width() -> None:
+    lines = read(EXAMPLE).splitlines()
+    lines[1] = lines[1] + ",someone@example.org"
+    problems = record_problems("\n".join(lines) + "\n")
+    assert "line 2: column 13 contains @" in problems, problems
+
+
+def test_at_check_runs_after_a_header_problem() -> None:
+    lines = read(EXAMPLE).splitlines()
+    lines[0] = lines[0] + ",note "
+    lines[1:] = [l + "," for l in lines[1:]]
+    lines[1] = lines[1].replace("append_draft", "someone@example.org", 1)
+    problems = record_problems("\n".join(lines) + "\n")
+    assert "the header name in column 13 has surrounding whitespace" in problems
+    assert "line 2: column 1 contains @" in problems, problems
+
+
+def test_columns_by_number_after_a_header_quoting_problem() -> None:
+    lines = read(EXAMPLE).splitlines()
+    lines[0] = '"too"l' + lines[0][lines[0].index(","):]
+    lines[1] = 'send"draft' + lines[1][lines[1].index(","):]
+    problems = record_problems("\n".join(lines) + "\n")
+    assert "the header name in column 1: text after the closing quote" in problems, problems
+    assert "line 2: column 1: a quote in a cell that is not enclosed in quotes" in problems, problems
+    assert not any(p.startswith("line 2: tool") for p in problems), problems
 
 
 def test_record_level_checks() -> None:
