@@ -34,11 +34,11 @@ The list is closed: exactly these ten columns, by these exact header names. A pr
 |---|---|
 | `when` | The moment of the run: ISO 8601 date and time with seconds and a numeric offset, `2026-12-18T15:22:00+08:00`. Fractional seconds are allowed: a dot and 1 to 6 digits (`15:22:00.250`), not a comma. The offset's hours are 00 to 23 and its minutes 00 to 59. `Z` and a missing offset are not allowed. Every row has it; a `not run` row holds the moment the row was written |
 | `duration_s` | The measured duration in seconds, a non-negative decimal number (`12.5`). Measured, never estimated: when a run's duration was not measured (for example a run backfilled from a comment that gives no duration), the cell is empty |
-| `environment` | One or more items separated by `; `, each a component name, a space and its version, with no space, `;` or parenthesis inside either: `macOS 27.0; Mail 17.0; app 6.0.0 (abc1234)`. Name the operating system, the app the check runs against if there is one, and the project's own build. The project names its build component once (for example `app`), where its guard reads it; that component's item ends with a space and its commit in parentheses, 7 to 40 hexadecimal characters. A commit on another item does not count. A row backfilled from an old record whose commit cannot be found writes `(commit unknown)` instead; every new row has the commit. A row without either is malformed |
+| `environment` | Two or more items separated by `; `, each a component name, a space and its version, written in printable ASCII with no space, `;` or parenthesis inside either: `macOS 27.0; Mail 17.0; app 6.0.0 (abc1234)`. Name the operating system, the app the check runs against if there is one, and the project's own build; the operating system and the build are always there. The project names its build component once (for example `app`), where its guard reads it; that component's item ends with a space and its commit in parentheses, 7 to 40 hexadecimal characters. A commit on another item does not count. A row backfilled from an old record whose commit cannot be found writes `(commit unknown)` instead; every new row has the commit. A row without either is malformed |
 | `result` | One value of the closed result set (see [Results](#results)) |
 | `evidence` | A public `https://` link to the issue comment or log that shows the result: `https://`, a host name of two or more labels separated by dots (letters, digits and hyphens, a label not starting or ending with a hyphen), then optionally a port from 1 to 65535 without leading zeros (`:8443`) and then optionally a path, query or fragment starting with `/`, `?` or `#`, with no whitespace. The host is the public site serving the evidence, never the system under test (see [Privacy](#privacy)) |
-| `issue` | The tracking issue, `#N` or `owner/repo#N`. Required unless `result` is `passed`; a `passed` row is allowed an empty `issue` |
-| `input_scale` | How much the run handled: one or more items separated by `; `, each a whole number, a space and a unit of one or more words separated by single spaces, holding no `;`: `120 messages; 3 recipients`, `2 criteria`, `48213 bytes` |
+| `issue` | The tracking issue, `#N` or `owner/repo#N`, where N is a positive whole number without leading zeros (`#12`, not `#012`). Required unless `result` is `passed`; a `passed` row is allowed an empty `issue` |
+| `input_scale` | How much the run handled: one or more items separated by `; `, each a whole number, a space and a unit of one or more words separated by single spaces, a word holding no whitespace (no tab, no line break) and no `;`: `120 messages; 3 recipients`, `2 criteria`, `48213 bytes` |
 | `difficulty` | One tier of the project's closed tier list (see [Difficulty tiers and paths](#difficulty-tiers-and-paths)) |
 | `paths` | The access paths the run went through, names from the project's closed path list, separated by `; ` in the order the run used them: `local; imap` |
 | `steps` | How many steps the run went through, a positive whole number written without leading zeros (`3`, not `03`) |
@@ -57,7 +57,7 @@ The result set is closed: exactly these four values, and a project does not add 
 |---|---|
 | `passed` | The run was made and showed the behaviour the check asks for |
 | `failed` | The run was made and showed something else |
-| `unknown` | The run was made but its outcome could not be established, for example a timeout after the request was sent. It is not a run that was not made |
+| `unknown` | The run was made but its outcome could not be established, for example a timeout after the request was sent; or a past run found while backfilling whose record lacks a required cell (see [Not run rows](#not-run-rows)). It is never a run that was not made |
 | `not run` | The check has not been run. See below |
 
 ## Not run rows
@@ -66,9 +66,9 @@ One row per run. A subject for which no record of a run is found gets one row wh
 
 A `not run` row is a placeholder, not a run, so it is the only row of its subject. When the subject's first run is recorded, delete its `not run` row in the same commit. A subject with a `not run` row and any other row, or with two `not run` rows, is an error.
 
-In a `not run` row, `when` holds the moment the row was written and `issue` holds the tracking issue. `duration_s`, `environment`, `evidence`, `input_scale`, `difficulty`, `paths` and `steps` are empty. Any other row has `environment`, `evidence`, `input_scale`, `difficulty`, `paths` and `steps` filled, and `duration_s` filled unless the duration was not measured.
+In a `not run` row, `when` holds the moment the row was written and `issue` holds the tracking issue. `duration_s`, `environment`, `evidence`, `input_scale`, `difficulty`, `paths` and `steps` are empty. A `passed` or `failed` row has `environment`, `evidence`, `input_scale`, `difficulty`, `paths` and `steps` filled, and `duration_s` filled unless the duration was not measured. An `unknown` row fills each of them that it can.
 
-A run that is recorded but whose record lacks a required fact other than the duration or the commit (for example the number of steps) gets no row, and no `not run` row either: do not invent the value, and do not write `not run`, because it did run. The guard then reports the subject as having no row, and a person decides.
+A past run found while backfilling whose record lacks a required cell (for example the number of steps, or a public link to the evidence) is still written: as a row with `result` `unknown`, the cells the record does not give left empty, and `issue` filled. Its `when` is the moment of the run as the record gives it, or else the moment the record was written. Do not invent a value, do not leave the run out, and do not write `not run`, because it did run. When it is the newest run of its subject, it is the latest row, so the guard reads it and an older `passed` row cannot hide it. The outcome the record reports (it may say the run failed) goes in the tracking issue.
 
 ## Latest row and corrections
 
@@ -130,8 +130,8 @@ Create these tasks with TaskCreate before starting, one per row; skip none.
 | # | subject | Kind |
 |---|---|---|
 | 1 | Create the CSV with the header row (shared columns plus the project's own) | mechanical |
-| 2 | Write down the subject columns, the tier list and the path list where the guard test reads them | judgment |
-| 3 | Backfill rows from every place a live result is recorded (issues, logs, any other record), each citing where it came from; leave `duration_s` empty when the record gives no measured duration, write `(commit unknown)` when the build's commit cannot be found, and write no row when another required fact is missing (see [Not run rows](#not-run-rows)) | ⚠️ judgment: read each record in full; a result someone restated is not the result |
+| 2 | Write down the subject columns, the build component, the tier list and the path list where the guard test reads them | judgment |
+| 3 | Backfill rows from every place a live result is recorded (issues, logs, any other record), each citing where it came from; leave `duration_s` empty when the record gives no measured duration, write `(commit unknown)` when the build's commit cannot be found, and write an `unknown` row with the cells left empty when another required cell is missing (see [Not run rows](#not-run-rows)) | ⚠️ judgment: read each record in full; a result someone restated is not the result |
 | 4 | Add a `not run` row for every registered subject for which no record of a run was found | mechanical |
 | 5 | Write the guard test with the five checks above, and see it fail on a malformed row | verification |
 | 6 | If a page is generated, add its command and the comparison to the guard test | mechanical |
@@ -145,6 +145,7 @@ Before committing a row, answer each item of the part that fits with yes; fix th
 - [ ] `when` has seconds and a numeric offset, and is the moment of this run.
 - [ ] `duration_s` was measured (a timer, a log), not estimated; it is empty only when nothing measured it.
 - [ ] `environment` names the operating system, the app if there is one, and the project's build with its commit (`(commit unknown)` only for a backfilled row whose commit cannot be found).
+- [ ] Every required cell is filled, or the row is a backfilled `unknown` row and the empty cells are ones its record does not give.
 - [ ] `result` is one of the three, and `unknown` is not standing in for a run that was not made.
 - [ ] `evidence` links to the comment or log that shows this result; the page is reachable, the link carries no token, and the page is fit to be public.
 - [ ] `issue` is filled unless the result is `passed`. If this row is the subject's latest row and is not `passed`, that issue is open; an older row keeps its issue even when it is closed.

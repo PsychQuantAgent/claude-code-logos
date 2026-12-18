@@ -33,20 +33,23 @@ EXAMPLE_KEYS = ("tool", "account_type")
 EXAMPLE_BUILD = "app"  # the example project's build component
 # Cells a `not run` row leaves empty.
 NOT_RUN_EMPTY = ("duration_s", "environment", "evidence", "input_scale", "difficulty", "paths", "steps")
-# Cells every other row fills; duration_s is empty in a run row when it was not measured.
+# Cells a passed or failed row fills; duration_s is empty in a run row when it was not measured, and an
+# unknown row (a backfilled run whose record lacks a cell) may leave any of these empty.
 RUN_FILLED = ("environment", "evidence", "input_scale", "difficulty", "paths", "steps")
 
 # Every pattern uses [0-9], never \d, so only ASCII digits match.
 WHEN_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?[+-]([01][0-9]|2[0-3]):[0-5][0-9]")
 DURATION_RE = re.compile(r"[0-9]+(\.[0-9]+)?")
 # An item is a name and a version (no space, `;` or parenthesis in either), and the build's item ends with its commit.
-ENV_ITEM_RE = re.compile(r"[^ ;()]+ [^ ;()]+( \(([0-9A-Fa-f]{7,40}|commit unknown)\))?")
+# Name and version: printable ASCII other than space, `(`, `)` and `;`.
+ENV_TOKEN = r"[\x21-\x27\x2a-\x3a\x3c-\x7e]+"
+ENV_ITEM_RE = re.compile(rf"{ENV_TOKEN} {ENV_TOKEN}( \(([0-9A-Fa-f]{{7,40}}|commit unknown)\))?")
 COMMIT_SUFFIX_RE = re.compile(r" \(([0-9A-Fa-f]{7,40}|commit unknown)\)$")
 PORT = r"(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3})"
 LABEL = r"[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?"
 EVIDENCE_RE = re.compile(rf"https://{LABEL}(\.{LABEL})+(:{PORT})?([/?#]\S*)?")
 ISSUE_RE = re.compile(r"(#[1-9][0-9]*|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[1-9][0-9]*)", re.ASCII)
-SCALE_ITEM_RE = re.compile(r"[0-9]+ [^ ;]+( [^ ;]+)*")
+SCALE_ITEM_RE = re.compile(r"[0-9]+ [^\s;]+( [^\s;]+)*")
 STEPS_RE = re.compile(r"[1-9][0-9]*")
 NOT_ONLY_ROW = "a not run row is not the only row of its subject"
 TIE = "two rows of one subject at the same instant"
@@ -116,9 +119,7 @@ def header_problems(header: list[str], keys: tuple[str, ...] = EXAMPLE_KEYS) -> 
             problems.append(f"{name} is missing")
     seen: set[str] = set()
     for column, name in enumerate(header, start=1):
-        if name in seen and name in SHARED + keys:
-            problems.append(f"{name} appears twice")
-        elif name in seen:
+        if name in seen:
             problems.append(f"the header name in column {column} appears twice")
         seen.add(name)
         if name != name.strip():
@@ -143,20 +144,20 @@ def instant(cell: str) -> datetime | None:
 
 def environment_ok(cell: str, build: str = EXAMPLE_BUILD) -> bool:
     parts = items(cell)
-    if not all(ENV_ITEM_RE.fullmatch(p) for p in parts):
+    if len(parts) < 2 or not all(ENV_ITEM_RE.fullmatch(p) for p in parts):
         return False
     builds = [p for p in parts if p.split(" ", 1)[0] == build]
     return len(builds) == 1 and bool(COMMIT_SUFFIX_RE.search(builds[0])) and \
         not any(COMMIT_SUFFIX_RE.search(p) for p in parts if p not in builds)
 
 
-def format_ok(column: str, cell: str, tiers: tuple[str, ...], paths: tuple[str, ...]) -> bool:
+def format_ok(column: str, cell: str, tiers: tuple[str, ...], paths: tuple[str, ...], build: str = EXAMPLE_BUILD) -> bool:
     if column == "when":
         return instant(cell) is not None
     if column == "duration_s":
         return bool(DURATION_RE.fullmatch(cell))
     if column == "environment":
-        return environment_ok(cell)
+        return environment_ok(cell, build)
     if column == "result":
         return cell in RESULTS
     if column == "evidence":
@@ -174,7 +175,7 @@ def format_ok(column: str, cell: str, tiers: tuple[str, ...], paths: tuple[str, 
     raise ValueError(column)
 
 
-def row_problems(row: dict[str, str], tiers=DEFAULT_TIERS, paths=EXAMPLE_PATHS) -> list[str]:
+def row_problems(row: dict[str, str], tiers=DEFAULT_TIERS, paths=EXAMPLE_PATHS, build=EXAMPLE_BUILD) -> list[str]:
     problems = []
     for column, cell in row.items():
         if cell != cell.strip():
@@ -201,7 +202,10 @@ def row_problems(row: dict[str, str], tiers=DEFAULT_TIERS, paths=EXAMPLE_PATHS) 
         problems.append("duration_s")
     for column in RUN_FILLED:
         cell = row.get(column, "")
-        if not cell or not format_ok(column, cell, tiers, paths):
+        if not cell:
+            if result != "unknown":
+                problems.append(column)
+        elif not format_ok(column, cell, tiers, paths, build):
             problems.append(column)
     return problems
 
@@ -233,7 +237,7 @@ def subject_problems(rows: list[dict[str, str]], keys: tuple[str, ...], lines: l
     return latest, problems
 
 
-def record_problems(text: str, keys=EXAMPLE_KEYS, tiers=DEFAULT_TIERS, paths=EXAMPLE_PATHS) -> list[str]:
+def record_problems(text: str, keys=EXAMPLE_KEYS, tiers=DEFAULT_TIERS, paths=EXAMPLE_PATHS, build=EXAMPLE_BUILD) -> list[str]:
     if text.startswith("\ufeff"):
         return ["the file starts with a byte order mark"]
     rows, problems, starts = split_record(text)
@@ -251,7 +255,7 @@ def record_problems(text: str, keys=EXAMPLE_KEYS, tiers=DEFAULT_TIERS, paths=EXA
         row = dict(zip(header, cells))
         records.append(row)
         record_lines.append(number)
-        problems += [f"line {number}: {p}" for p in row_problems(row, tiers, paths)]
+        problems += [f"line {number}: {p}" for p in row_problems(row, tiers, paths, build)]
     problems += subject_problems(records, keys, record_lines)[1]
     return problems
 
@@ -274,8 +278,15 @@ def skill_section(heading: str) -> str:
 
 
 def first_cells(section: str) -> list[str]:
-    lines = [l for l in section.splitlines() if l.strip().startswith("|")]
-    return [l.strip().strip("|").split("|")[0].strip() for l in lines[2:]]
+    """First cells of the data rows of the first table: rows run until a blank line, with or without a leading pipe."""
+    lines = section.splitlines()
+    start = next(i for i, l in enumerate(lines) if l.strip().startswith("|"))
+    rows = []
+    for line in lines[start:]:
+        if not line.strip() or "|" not in line:
+            break
+        rows.append(line)
+    return [r.strip().removeprefix("|").split("|")[0].strip() for r in rows[2:]]
 
 
 def example_rows() -> list[dict[str, str]]:
@@ -295,8 +306,15 @@ def not_run_row(**changes: str) -> dict[str, str]:
 def test_skill_column_table_equals_the_ten_names() -> None:
     # spec-example: live-check-record / the skill's column table equals the ten names
     cells = first_cells(skill_section("Shared columns"))
-    assert [c.strip("`") for c in cells] == list(SHARED)
-    assert all(c.startswith("`") and c.endswith("`") for c in cells)
+    assert cells == [f"`{name}`" for name in SHARED]
+    assert all(re.fullmatch(r"`[^`]+`", c) for c in cells)
+
+
+def test_main_spec_keeps_the_quoting_examples_under_their_scenario() -> None:
+    spec = read(ROOT / "docs" / "spectra" / "specs" / "live-check-record" / "spec.md")
+    headings = re.findall(r"^#{4,5} .+$", spec, flags=re.M)
+    i = headings.index("##### Example: quoting and its outcomes")
+    assert headings[i - 1] == "#### Scenario: Quoting is checked"
 
 
 @pytest.mark.parametrize(
@@ -306,8 +324,10 @@ def test_skill_column_table_equals_the_ten_names() -> None:
         ("when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths,steps,account_type,tool", []),
         ("tool,account_type,when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths", ["steps is missing"]),
         ("tool,when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths,steps", ["account_type is missing"]),
-        ("tool,account_type,when,when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths,steps", ["when appears twice"]),
-        ("tool,tool,account_type,when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths,steps", ["tool appears twice"]),
+        ("tool,account_type,when,when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths,steps",
+         ["the header name in column 4 appears twice"]),
+        ("tool,tool,account_type,when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths,steps",
+         ["the header name in column 2 appears twice"]),
         ("tool,account_type,when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths,steps,note ",
          ["the header name in column 13 has surrounding whitespace"]),
     ],
@@ -360,6 +380,8 @@ def test_quoting(cell: str, problem: str | None) -> None:
         ("environment", "macOS 27.0; app 6.0.0", False),
         ("environment", "macOS 27.0; app (abc1234)", False),
         ("environment", "macOS 27.0 (abc1234); app 6.0.0", False),
+        ("environment", "app 6.0.0 (abc1234)", False),
+        ("environment", "macOS \u0662\u0667.\u0660; app 6.0.0 (abc1234)", False),
         ("environment", "macOS", False),
         ("evidence", "http://example.org/x", False),
         ("evidence", "https:///log", False),
@@ -371,6 +393,7 @@ def test_quoting(cell: str, problem: str | None) -> None:
         ("evidence", "https://example.org:65536/log", False),
         ("evidence", "https://example.org:0/log", False),
         ("issue", "owner/repo#12", True),
+        ("issue", "#012", False),
         ("issue", "12", False),
         ("issue", "#1\u0662", False),
         ("input_scale", "120 messages; 3 recipients", True),
@@ -378,6 +401,7 @@ def test_quoting(cell: str, problem: str | None) -> None:
         ("input_scale", "many messages", False),
         ("input_scale", "120 mail  messages", False),
         ("input_scale", "120 mail messages", True),
+        ("input_scale", "120 mail\tmessages", False),
         ("difficulty", "several", True),
         ("difficulty", "hard", False),
         ("paths", "imap; smtp", True),
@@ -399,6 +423,16 @@ def test_cells(column: str, cell: str, ok: bool) -> None:
         assert problems == []
     else:
         assert any(p == column or p.startswith(f"{column}:") or p.startswith(f"{column} ") for p in problems), problems
+
+
+@pytest.mark.parametrize(("build", "ok"), [("mailmcp", True), ("app", False)])
+def test_build_component_is_the_projects(build: str, ok: bool) -> None:
+    # spec-example: live-check-record / the build component is the project's
+    row = dict(example_rows()[0], environment="macOS 27.0; mailmcp 6.0.0 (abc1234)")
+    problems = row_problems(row, build=build)
+    assert (problems == []) == ok, problems
+    if not ok:
+        assert problems == ["environment"]
 
 
 def test_unknown_result_keeps_checking() -> None:
@@ -428,8 +462,8 @@ def test_result_values(result: str, ok: bool) -> None:
 
 
 def test_first_cells_reads_indented_rows() -> None:
-    table = "| a | b |\n|---|---|\n| `x` | 1 |\n | `y` | 2 |\n"
-    assert first_cells(table) == ["`x`", "`y`"]
+    table = "| a | b |\n|---|---|\n| `x` | 1 |\n | `y` | 2 |\n`z` | 3 |\n\nafter | the table\n"
+    assert first_cells(table) == ["`x`", "`y`", "`z`"]
 
 
 def test_problems_do_not_repeat_values() -> None:
@@ -443,7 +477,9 @@ def test_problems_do_not_repeat_values() -> None:
 def test_skill_result_table_is_the_closed_set() -> None:
     # spec-example: live-check-record / the skill's result table lists exactly the four values
     section = skill_section("Results")
-    assert first_cells(section) == [f"`{value}`" for value in RESULTS]
+    cells = first_cells(section)
+    assert cells == [f"`{value}`" for value in RESULTS]
+    assert all(re.fullmatch(r"`[^`]+`", c) for c in cells)
     assert "closed" in section
 
 
@@ -472,6 +508,8 @@ def test_not_run_rows() -> None:
     assert row_problems(not_run_row()) == []
     assert row_problems(not_run_row(issue="")) == ["issue"]
     assert row_problems(not_run_row(result="passed")) == list(RUN_FILLED)
+    assert row_problems(not_run_row(result="unknown")) == []
+    assert row_problems(not_run_row(result="unknown", steps="0")) == ["steps"]
 
 
 @pytest.mark.parametrize(
@@ -646,6 +684,22 @@ def test_problem_after_a_quoted_line_break_names_the_physical_line(line_break: s
         lines[2] = '"send\ndraft"x' + lines[2][lines[2].index(","):]
     problems = record_problems("\n".join(lines) + "\n")
     assert expected in problems, problems
+
+
+def test_tie_and_placeholder_through_the_whole_record() -> None:
+    # spec-example: live-check-record / tie and placeholder problems through the whole record
+    text = read(EXAMPLE)
+    lines = text.splitlines()
+    move = next(l for l in lines if l.startswith("move_email,Exchange,"))
+    passed = next(l for l in lines if l.startswith("append_draft,"))
+    lines.append(move)
+    lines.append(passed.replace("append_draft,iCloud,", "create_smart_mailbox,Gmail,"))
+    problems = record_problems("\n".join(lines) + "\n")
+    ties = [p for p in problems if p.startswith(TIE)]
+    shared = [p for p in problems if p.startswith(NOT_ONLY_ROW)]
+    assert len(ties) == 1 and len(shared) == 1, problems
+    for p in ties + shared:
+        assert "lines " in p and "move_email" not in p and "Gmail" not in p
 
 
 def test_record_level_checks() -> None:
