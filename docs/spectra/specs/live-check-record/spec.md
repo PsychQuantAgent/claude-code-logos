@@ -8,7 +8,7 @@ The live-check record is the format of a project's CSV of live (runtime) check r
 
 ### Requirement: The record has ten shared columns
 
-The `live-checks` skill SHALL define exactly these ten shared columns, by these exact header names: `when`, `duration_s`, `environment`, `result`, `evidence`, `issue`, `input_scale`, `difficulty`, `paths`, `steps`. The skill SHALL say that the list is closed: a project adds its own columns under other names and does not rename, drop or extend the shared ones. A record's header row SHALL contain each shared column exactly once, in any order, and every header name in it SHALL be unique. The file SHALL be UTF-8 without a byte order mark, comma-separated, with RFC 4180 quoting and the header row first.
+The `live-checks` skill SHALL define exactly these ten shared columns, by these exact header names: `when`, `duration_s`, `environment`, `result`, `evidence`, `issue`, `input_scale`, `difficulty`, `paths`, `steps`. The skill SHALL say that the list is closed: a project adds its own columns under other names and does not rename, drop or extend the shared ones. A record's header row SHALL contain each shared column and each of the project's subject columns exactly once, in any order; every header name in it SHALL be unique and SHALL have no leading or trailing whitespace. The file SHALL be UTF-8 without a byte order mark, comma-separated, with RFC 4180 quoting and the header row first; a `"` in a cell that is not enclosed in quotes is an error.
 
 #### Scenario: The skill lists the shared columns
 
@@ -23,36 +23,52 @@ The `live-checks` skill SHALL define exactly these ten shared columns, by these 
 
 #### Scenario: A header row is checked
 
-- **WHEN** the reference checker reads a header row
-- **THEN** it reports each shared column that is missing or repeated, and each header name that appears twice
+- **WHEN** the reference checker reads a header row with the subject columns tool and account_type
+- **THEN** it reports each shared or subject column that is missing, each header name that appears twice, and each header name with surrounding whitespace
 
 ##### Example: header rows and their outcomes
 
 | Header row | Expected |
 | ---------- | -------- |
-| tool,when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths,steps | no problem |
-| when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths,steps,tool | no problem |
-| tool,when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths | problem: steps is missing |
-| tool,when,when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths,steps | problem: when appears twice |
-| tool,tool,when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths,steps | problem: tool appears twice |
+| tool,account_type,when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths,steps | no problem |
+| when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths,steps,account_type,tool | no problem |
+| tool,account_type,when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths | problem: steps is missing |
+| tool,when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths,steps | problem: account_type is missing |
+| tool,account_type,when,when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths,steps | problem: when appears twice |
+| tool,tool,account_type,when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths,steps | problem: tool appears twice |
+| tool,account_type,when,duration_s,environment,result,evidence,issue,input_scale,difficulty,paths,steps,note followed by a space | problem: the header name note has surrounding whitespace |
+
+#### Scenario: Quoting is checked
+
+- **WHEN** a line of the record has a `"` inside a cell that does not start with `"`
+- **THEN** the reference checker reports the line
+
+##### Example: quoting and its outcomes
+
+| Cell as written in the file | Expected |
+| --------------------------- | -------- |
+| "send, then retry" | no problem |
+| "a ""quoted"" word" | no problem |
+| send"draft | problem: a quote in a cell that is not enclosed in quotes |
+| "send"draft | problem: text after the closing quote |
 
 ---
 ### Requirement: Each shared cell has one format
 
 The skill SHALL state, for each shared column, the format of its cell, and the reference checker SHALL apply exactly these formats:
 
-- `when`: an ISO 8601 date and time with seconds and a numeric offset (`2026-12-18T15:22:00+08:00`); fractional seconds are allowed; `Z` and a missing offset are rejected. Every row has it.
-- `duration_s`: the measured duration in seconds, a non-negative decimal number.
-- `environment`: one or more items separated by `; `, each a component name, a space and its version; the project's own item carries its commit in parentheses.
+- `when`: an ISO 8601 date and time with seconds, 1 to 6 digits of fractional seconds if any, and a numeric offset whose hours are 00 to 23 and minutes 00 to 59 (`2026-12-18T15:22:00+08:00`); `Z` and a missing offset are rejected. Every row has it.
+- `duration_s`: the measured duration in seconds, a non-negative decimal number; empty in a run row when the duration was not measured, and never an estimate.
+- `environment`: one or more items separated by `; `, each a component name, a space and its version; the skill SHALL say the cell names the operating system, the app the check runs against if there is one, and the project's own build; at least one item SHALL end with the build's commit in parentheses, 7 to 40 hexadecimal characters.
 - `result`: one value of the closed result set.
-- `evidence`: an `https://` link to the issue comment or log that shows the result.
+- `evidence`: an `https://` link to the issue comment or log that shows the result, with a host name that contains a dot.
 - `issue`: the tracking issue, `#N` or `owner/repo#N`; required unless `result` is `passed`; a `passed` row is allowed an empty `issue`.
-- `input_scale`: one or more items separated by `; `, each a whole number, a space and a unit.
+- `input_scale`: one or more items separated by `; `, each a whole number, a space and a unit that holds no `;`.
 - `difficulty`: one tier of the project's closed tier list.
 - `paths`: one or more access path names of the project's closed path list, separated by `; `, in the order the run used them.
 - `steps`: a positive whole number.
 
-No cell SHALL have leading or trailing whitespace.
+No cell SHALL have leading or trailing whitespace. A row whose `result` is not one of the four values SHALL still have its other shared cells checked as a run row.
 
 #### Scenario: A cell is checked against its format
 
@@ -67,18 +83,26 @@ The row is the first row of the example CSV with one cell replaced.
 | ------ | ---- | -------- |
 | when | 2026-12-18T15:22:00+08:00 | no problem |
 | when | 2026-12-18T15:22:00.250-05:00 | no problem |
+| when | 2026-12-18T15:22:00.1234567+00:00 | problem: when |
+| when | 2026-12-18T15:22:00+00:60 | problem: when |
+| when | 2026-12-18T15:22:00+24:00 | problem: when |
 | when | 2026-12-18T15:22:00Z | problem: when |
 | when | 2026-12-18T15:22:00 | problem: when |
 | when | 2026-12-18 | problem: when |
 | duration_s | 12.5 | no problem |
+| duration_s | (empty) | no problem |
 | duration_s | -1 | problem: duration_s |
 | duration_s | about 10 | problem: duration_s |
 | environment | macOS 27.0; app 6.0.0 (abc1234) | no problem |
+| environment | macOS 27.0; app 6.0.0 | problem: environment |
 | environment | macOS | problem: environment |
 | evidence | http://example.org/x | problem: evidence |
+| evidence | https:///log | problem: evidence |
+| evidence | https://#fragment | problem: evidence |
 | issue | owner/repo#12 | no problem |
 | issue | 12 | problem: issue |
 | input_scale | 120 messages; 3 recipients | no problem |
+| input_scale | 120 messages;3 recipients | problem: input_scale |
 | input_scale | many messages | problem: input_scale |
 | difficulty | several | no problem |
 | difficulty | hard | problem: difficulty |
@@ -88,10 +112,16 @@ The row is the first row of the example CSV with one cell replaced.
 | steps | 3 | no problem |
 | steps | 3 followed by a space | problem: steps |
 
+##### Example: an unknown result does not stop the other checks
+
+- **GIVEN** the first row of the example CSV with `result` set to `skipped` and `when` set to `2026-12-18`
+- **WHEN** the reference checker reads it
+- **THEN** it reports both `result` and `when`
+
 ---
 ### Requirement: The result set is closed
 
-The skill SHALL define the result set as exactly `passed`, `failed`, `unknown` and `not run`, and SHALL say that the set is closed and is not extended by a project. `unknown` SHALL be described as a run whose outcome could not be established (for example a timeout after the request was sent), not as a run that was not made.
+The skill SHALL define the result set as exactly `passed`, `failed`, `unknown` and `not run`, in a table under the heading "## Results" with one row per value, and SHALL say that the set is closed and is not extended by a project. `unknown` SHALL be described as a run whose outcome could not be established (for example a timeout after the request was sent), not as a run that was not made.
 
 #### Scenario: A result outside the set
 
@@ -110,10 +140,21 @@ The skill SHALL define the result set as exactly `passed`, `failed`, `unknown` a
 | Passed | problem: result |
 | not-run | problem: result |
 
+#### Scenario: The skill's result table is the closed set
+
+- **WHEN** the table under "## Results" in the skill is read
+- **THEN** its first cells are the four values, each in backticks, and no other
+
+##### Example: the skill's result table lists exactly the four values
+
+- **GIVEN** the table under the heading "## Results" in plugins/live-checks/skills/live-checks/SKILL.md
+- **WHEN** the first cell of each data row is taken without its backticks
+- **THEN** the cells are, in order: passed, failed, unknown, not run
+
 ---
 ### Requirement: A check that has never run has an explicit not run row
 
-The skill SHALL require one row per run and, for each subject that has never run, one row whose `result` is `not run`, so that a subject with no row never means "untested". In a `not run` row, `when` SHALL hold the moment the row was written and `issue` SHALL hold the tracking issue; `duration_s`, `environment`, `evidence`, `input_scale`, `difficulty`, `paths` and `steps` SHALL be empty. A row whose `result` is not `not run` SHALL have all of those seven cells filled.
+The skill SHALL require one row per run and, for each subject that has never run, one row whose `result` is `not run`, so that a subject with no row never means "untested". A `not run` row SHALL be the only row of its subject: when the subject's first run is recorded, its `not run` row is removed, and when a project sets up its record it backfills recorded runs before it adds `not run` rows. In a `not run` row, `when` SHALL hold the moment the row was written and `issue` SHALL hold the tracking issue; `duration_s`, `environment`, `evidence`, `input_scale`, `difficulty`, `paths` and `steps` SHALL be empty. A row whose `result` is not `not run` SHALL have `environment`, `evidence`, `input_scale`, `difficulty`, `paths` and `steps` filled. The skill's checklist for a new row SHALL have one part for a run row and one part for a `not run` row.
 
 #### Scenario: A not run row is checked
 
@@ -127,17 +168,36 @@ The skill SHALL require one row per run and, for each subject that has never run
 | none | no problem |
 | duration_s = 4 | problem: duration_s is filled in a not run row |
 | issue empty | problem: issue |
-| result passed, the seven cells empty | problems: duration_s, environment, evidence, input_scale, difficulty, paths, steps |
+| result passed, the seven cells empty | problems: environment, evidence, input_scale, difficulty, paths, steps |
+
+#### Scenario: A not run row shares its subject
+
+- **WHEN** a subject has a `not run` row and any other row
+- **THEN** the reference checker reports the subject
+
+##### Example: subjects with a not run row and their outcomes
+
+| Rows of the subject send_draft / iCloud | Expected |
+| --------------------------------------- | -------- |
+| one not run row | no problem |
+| one not run row and one passed row | problem: a not run row is not the only row of its subject |
+| two not run rows at different instants | problem: a not run row is not the only row of its subject |
+
+##### Example: the skill's checklist has two parts
+
+- **GIVEN** the section "## Checklist for a new row" of plugins/live-checks/skills/live-checks/SKILL.md
+- **WHEN** its subheadings are read
+- **THEN** there is one for a run row and one for a not run row, and the not run part does not ask for a duration, an environment or evidence
 
 ---
 ### Requirement: The latest row of a subject is the one with the greatest when
 
-The skill SHALL say that the project names the columns that identify a subject (for example the tool, the access path and the account type), and that the latest row of a subject is the row with the greatest `when`, compared as an instant (with its offset), not by its position in the file. Two rows of one subject with the same instant SHALL be an error. A wrong row SHALL be corrected by editing it in place, with the reason in the commit message; a run that was repeated is a new run and gets a new row.
+The skill SHALL say that the project names the columns that identify a subject (for example the tool, the access path and the account type), and that the latest row of a subject is the row with the greatest `when`, compared as an instant (with its offset), not by its position in the file. Any two rows of one subject with the same instant SHALL be an error, wherever they are in the file. A wrong row SHALL be corrected by editing it in place, with the reason in the commit message; a run that was repeated is a new run and gets a new row.
 
 #### Scenario: The latest row is chosen by instant
 
 - **WHEN** a subject has rows with different `when` values in different offsets
-- **THEN** the reference checker takes the row with the latest instant as the subject's latest row
+- **THEN** the reference checker takes the row with the latest instant as the subject's latest row, and reports any two rows of the subject at the same instant
 
 ##### Example: rows of one subject and the latest
 
@@ -146,31 +206,32 @@ The skill SHALL say that the project names the columns that identify a subject (
 | 2026-12-18T10:00:00+08:00, 2026-12-18T09:00:00+00:00 | 2026-12-18T09:00:00+00:00 (17:00 at +08:00) |
 | 2026-12-18T10:00:00+08:00, 2026-12-18T11:00:00+08:00 | 2026-12-18T11:00:00+08:00 |
 | 2026-12-18T10:00:00+08:00, 2026-12-18T02:00:00+00:00 | problem: two rows of one subject at the same instant |
+| 2026-12-18T11:00:00+08:00, 2026-12-18T10:00:00+08:00, 2026-12-18T10:00:00+08:00 | problem: two rows of one subject at the same instant |
 
 ---
 ### Requirement: Difficulty tiers come from a closed list
 
-The skill SHALL give a default tier list of three tiers: `single` (one account and one step), `several` (several accounts or several steps) and `across` (across servers, or recovering from a failure). The skill SHALL say that a project uses the default list or replaces it with its own closed list, and its own closed list of access path names, written once where the project's guard test reads it, and that a tier or path outside the project's list is an error.
+The skill SHALL give a default tier list of three tiers: `single` (one account and one step), `several` (several accounts or several steps) and `across` (across servers, or recovering from a failure), and SHALL say that when more than one tier applies, the run takes the highest that applies (`across` above `several` above `single`). The skill SHALL say that a project uses the default list or replaces it with its own closed list, and its own closed list of access path names, written once where the project's guard test reads it, and that a tier or path outside the project's list is an error.
 
 #### Scenario: The default tiers are stated
 
 - **WHEN** the skill is read
-- **THEN** it names the three default tiers with their meaning and says a project uses it or replaces it with its own closed list
+- **THEN** it names the three default tiers with their meaning, the precedence, and says a project uses the list or replaces it with its own closed list
 
 ##### Example: the skill states the default tiers
 
 - **GIVEN** plugins/live-checks/skills/live-checks/SKILL.md
 - **WHEN** its text is searched
-- **THEN** it contains "`single`", "`several`", "`across`" and "its own closed list"
+- **THEN** it contains "`single`", "`several`", "`across`", "its own closed list" and "the highest tier that applies"
 
 ---
 ### Requirement: The record holds no addresses, server names or credentials
 
-The skill SHALL say that the record and anything generated from it can be public, so no cell holds an account address, a server or host name, a credential or third-party content; only types (an account type, a server type). The reference checker SHALL report any cell other than `evidence` that contains `@`. The skill SHALL say that this check catches addresses only, and that server names and credentials are kept out by the person or session writing the row.
+The skill SHALL say that the record and anything generated from it can be public, so no cell or header name holds an account address, a server or host name, a credential or third-party content; only types (an account type, a server type). The reference checker SHALL report any cell other than `evidence`, and any header name, that contains `@`. The skill SHALL say that this check catches addresses only, and that server names, credentials and an evidence link that carries a token or leads to a page not fit to be public are kept out by the person or session writing the row.
 
-#### Scenario: An address in a cell
+#### Scenario: An address in a cell or a header
 
-- **WHEN** a cell other than `evidence` contains `@`
+- **WHEN** a cell other than `evidence`, or a header name, contains `@`
 - **THEN** the reference checker reports the column
 
 ##### Example: cells with and without an address
@@ -180,23 +241,24 @@ The skill SHALL say that the record and anything generated from it can be public
 | tool (project column) | send_draft | no problem |
 | tool (project column) | send_draft for someone@example.org | problem: tool contains @ |
 | environment | macOS 27.0; app 6.0.0 (abc1234) | no problem |
-| environment | macOS 27.0; account a@b.example | problem: environment contains @ |
+| environment | macOS 27.0; account a@b.example; app 6.0.0 (abc1234) | problem: environment contains @ |
+| a header name | someone@example.org | problem: the header name contains @ |
 
 ---
 ### Requirement: The skill states the generated-page rule and the project's guard test
 
-The skill SHALL say that a page generated from the record (a wiki page, a docs page) is never edited by hand, that its first line says so and names the file and the command it was generated from, and that the project's guard test regenerates it and compares. The skill SHALL list what the project's guard test checks, as a closed list: (1) the header row; (2) every row against the cell formats, the not run rule and the privacy check; (3) every subject the project registers (for example every tool the code registers) has at least one row; (4) a subject whose latest row is not `passed` has a tracking issue in that row and a caveat where the project describes it to its callers (for example the tool's description); (5) a generated page matches what the command produces. The skill SHALL say that whether the tracking issue is still open needs the network and is not part of an offline guard.
+The skill SHALL say that a page generated from the record (a wiki page, a docs page) is never edited by hand, that its first line says so and names the file and the command it was generated from, and that the project's guard test regenerates it and compares. The skill SHALL list what the project's guard test checks, as a numbered list of exactly five items: (1) the header row; (2) every row against the cell formats, the not run rules (the seven empty cells, and a not run row being the only row of its subject), the tie check and the privacy check; (3) every subject the project registers has at least one row, where the list of expected subjects comes from the project (its code, or a list the guard keeps), never from the record itself; (4) a subject whose latest row is not `passed` has a tracking issue in that row that is open, and a caveat where the project describes it to its callers (for example the tool's description); (5) a generated page matches what the command produces. The skill SHALL say that whether the tracking issue is open needs the network, so the offline guard checks that the cell is filled and the project runs the open check where the network is available (in CI, or before each release); the open check is part of the guard, not optional.
 
 #### Scenario: The skill states the guard and the generated-page rule
 
 - **WHEN** the skill is read
-- **THEN** it contains the five guard checks and the generated-page rule
+- **THEN** its guard list has exactly five numbered items and it contains the generated-page rule and the required open check
 
 ##### Example: the skill names the guard checks
 
 - **GIVEN** plugins/live-checks/skills/live-checks/SKILL.md
-- **WHEN** its text is searched
-- **THEN** it contains "never edited by hand", "regenerates it and compares", "has at least one row", "a caveat" and "needs the network"
+- **WHEN** the numbered list under "## The project's guard test" is read and the text is searched
+- **THEN** the list has five items; item 1 contains "header row", item 2 contains "the only row of its subject" and "same instant", item 3 contains "has at least one row" and "never from the record", item 4 contains "that is open" and "a caveat", item 5 contains "generated page"; and the text contains "never edited by hand", "regenerates it and compares", "needs the network" and "not optional"
 
 ---
 ### Requirement: The plugin states what it rests on and its testable claim
@@ -217,15 +279,15 @@ The README row of `live-checks` SHALL say that the plugin rests on the author's 
 ---
 ### Requirement: The example record passes the reference checker
 
-The plugin SHALL ship an example record, plugins/live-checks/skills/live-checks/example.csv, that the skill points to, whose subject columns are `tool` and `account_type`, which uses the default tiers, and which contains at least one row of each result value. The reference checker SHALL report no problem for it, with the path list `local; imap; smtp`.
+The plugin SHALL ship an example record, plugins/live-checks/skills/live-checks/example.csv, that the skill points to, whose subject columns are `tool` and `account_type`, which uses the default tiers, whose evidence links are on `example.org`, and which contains at least one row of each result value. The reference checker SHALL report no problem for it, with the path list `local; imap; smtp`.
 
 #### Scenario: The example is checked
 
 - **WHEN** the reference checker reads the example record
-- **THEN** it reports no problem, and the four result values each appear
+- **THEN** it reports no problem, the four result values each appear, and every evidence link is on example.org
 
 ##### Example: the shipped example record
 
 - **GIVEN** plugins/live-checks/skills/live-checks/example.csv, the subject columns tool and account_type, the default tiers and the paths local, imap and smtp
 - **WHEN** the reference checker runs
-- **THEN** it returns no problem and the result column holds passed, failed, unknown and not run
+- **THEN** it returns no problem, the result column holds passed, failed, unknown and not run, and every filled evidence cell starts with https://example.org/
