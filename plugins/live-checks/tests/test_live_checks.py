@@ -144,6 +144,8 @@ def items(cell: str) -> list[str]:
 def instant(cell: str) -> datetime | None:
     if not WHEN_RE.fullmatch(cell) or cell.endswith("-00:00"):
         return None
+    # Pad the fraction to six digits: datetime.fromisoformat before Python 3.11 reads only three or six.
+    cell = re.sub(r"\.([0-9]{1,6})(?=[+-])", lambda m: "." + m.group(1).ljust(6, "0"), cell)
     try:
         return datetime.fromisoformat(cell)
     except ValueError:
@@ -155,6 +157,9 @@ def environment_ok(cell: str, build: str = EXAMPLE_BUILD, os_names: tuple[str, .
     if len(parts) < 2 or not all(ENV_ITEM_RE.fullmatch(p) for p in parts):
         return False
     builds = [p for p in parts if p.split(" ", 1)[0] == build]
+    if build in os_names:
+        # The build's name is also an operating-system name: the build is the item that carries the commit.
+        builds = [p for p in builds if COMMIT_SUFFIX_RE.search(p)]
     # The operating-system item and the build item are two different items.
     if not any(p.split(" ", 1)[0] in os_names for p in parts if p not in builds):
         return False
@@ -337,16 +342,34 @@ def record_problems(text: str, keys=EXAMPLE_KEYS, tiers=DEFAULT_TIERS, paths=EXA
                 name = f"\x00{column}"
             by_name[name] = cell
             number_of[name] = column
+        # Every copy of a repeated result or when holding the same value gives the row that value.
+        agreed: set[int] = set()
+        for shared in ("result", "when"):
+            copies = [c for c, n in repeated.items() if n == shared]
+            if shared not in by_name and copies and all(c <= len(cells) for c in copies) and \
+                    len({cells[c - 1] for c in copies}) == 1:
+                for c in copies:
+                    by_name.pop(f"\x00{c}", None)
+                    number_of.pop(f"\x00{c}", None)
+                by_name[shared] = cells[copies[0] - 1]
+                number_of[shared] = copies[0]
+                agreed |= set(copies)
         present = {name for name in by_name if name in SHARED}
         evidence_like = frozenset(f"\x00{c}" for c, n in repeated.items() if n == "evidence")
         for column, rest in row_problem_pairs(by_name, tiers, paths, build, os_names, present=present,
                                               evidence_like=evidence_like):
             if column in number_of:
                 problems.append(_named(number, number_of[column], column, rest, names_ok))
+        result = by_name.get("result", "")
         for column, name in repeated.items():
-            if column > len(cells) or cells[column - 1] == "":
+            if column in agreed or column > len(cells):
                 continue
-            if by_name.get("result") == "not run" and name in NOT_RUN_EMPTY:
+            if cells[column - 1] == "":
+                # A cell every row fills, or one a passed or failed row fills, may not be empty under either copy.
+                if name == "when" or (name in RUN_FILLED and result in ("passed", "failed")):
+                    problems.append(f"line {number}: column {column}: {name}")
+                continue
+            if result == "not run" and name in NOT_RUN_EMPTY:
                 problems.append(f"line {number}: column {column}: {name} is filled in a not run row")
             elif not format_ok(name, cells[column - 1], tiers, paths, build, os_names):
                 problems.append(f"line {number}: column {column}: {name}")
@@ -376,15 +399,38 @@ def skill_section(heading: str) -> str:
     return rest[: end.start()] if end else rest
 
 
+def numbered_items(section: str) -> dict[int, str]:
+    """Items of a numbered list, each with its continuation lines joined by spaces, up to a blank line."""
+    items: dict[int, str] = {}
+    current = None
+    for line in section.splitlines():
+        m = re.match(r"^(\d+)\. (.+)$", line)
+        if m:
+            current = int(m.group(1))
+            items[current] = m.group(2).strip()
+        elif current is not None and line.strip() and line.startswith((" ", "\t")):
+            items[current] += " " + line.strip()
+        elif not line.strip():
+            current = None
+    return items
+
+
 def first_cells(section: str) -> list[str]:
     """First cells of the data rows of the first table: its header row is the line before the first delimiter row
     (`---|---`), and rows run until a blank line, with or without a leading pipe."""
     lines = section.splitlines()
     delimiter = re.compile(r"\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?\s*")
-    def width(line: str) -> int:
-        return len(line.strip().removeprefix("|").removesuffix("|").split("|"))
-    start = next(i for i in range(1, len(lines)) if delimiter.fullmatch(lines[i]) and "|" in lines[i - 1]
-                 and width(lines[i]) == width(lines[i - 1])) - 1
+    def width(line: str) -> int:   # an escaped pipe is cell text, not a separator
+        return len(line.replace("\\|", "").strip().removeprefix("|").removesuffix("|").split("|"))
+    fenced, in_fence = set(), False   # lines inside a code fence are code, not a table
+    for i, line in enumerate(lines):
+        if re.match(r"\s*(```|~~~)", line):
+            in_fence = not in_fence
+            fenced.add(i)
+        elif in_fence:
+            fenced.add(i)
+    start = next(i for i in range(1, len(lines)) if i not in fenced and delimiter.fullmatch(lines[i])
+                 and "|" in lines[i - 1] and width(lines[i]) == width(lines[i - 1])) - 1
     rows = []
     # A blank line, or the start of another block (a quote, a heading, a list item, a code fence), ends the table.
     block_start = re.compile(r"\s*(>|#{1,6}\s|[-*+]\s|[0-9]+[.)]\s|```|~~~|<!--|</?[A-Za-z])")
@@ -491,6 +537,9 @@ def test_quoting(cell: str, problem: str | None) -> None:
         ("when", "2026-352T15:22:00+08:00", False),
         ("when", "2026-W51-5T15:22:00+08:00", False),
         ("when", "2026-12-18T24:00:00+00:00", False),
+        ("when", "2026-12-18T15:22:00.1+08:00", True),
+        ("issue", "my_org/repo.name-2#5", True),
+        ("issue", "équipe/projet#12", False),
         ("duration_s", "12.5", True),
         ("duration_s", "", True),
         ("duration_s", "-1", False),
@@ -591,6 +640,38 @@ def test_the_skill_says_the_os_and_build_items_differ() -> None:
     # spec-example: live-check-record / cells and their outcomes
     row = next(l for l in skill_section("Shared columns").splitlines() if l.startswith("| `environment`"))
     assert "two different items" in row
+
+
+def test_a_build_named_like_the_os() -> None:
+    # spec-example: live-check-record / cells and their outcomes
+    row = dict(example_rows()[0], environment="macOS 27.0; macOS 6.0.0 (abc1234)")
+    assert row_problems(row, build="macOS", os_names=("macOS",)) == []
+
+
+def test_the_skill_states_the_issue_names() -> None:
+    row = next(l for l in skill_section("Shared columns").splitlines() if l.startswith("| `issue`"))
+    assert "ASCII letters, digits, `_`, `.` or `-`" in row
+
+
+def test_agreeing_repeated_result_and_empty_repeated_when() -> None:
+    # spec-example: live-check-record / a repeated shared header still checks its cells
+    rows = list(csv.reader(io.StringIO(read(EXAMPLE), newline="")))
+    r = rows[0].index("result")
+    lines = read(EXAMPLE).splitlines()
+    lines[0] += ",result"
+    lines[1:] = [l + "," + row[r] for l, row in zip(lines[1:], rows[1:])]
+    cells = lines[4].split(",")
+    cells[11] = "1"
+    lines[4] = ",".join(cells)
+    problems = record_problems("\n".join(lines) + "\n")
+    assert "line 5: column 12: steps is filled in a not run row" in problems, problems
+    w = rows[0].index("when")
+    lines = read(EXAMPLE).splitlines()
+    lines[0] += ",when"
+    lines[1:] = [l + "," + row[w] for l, row in zip(lines[1:], rows[1:])]
+    lines[1] = lines[1].rsplit(",", 1)[0] + ","
+    problems = record_problems("\n".join(lines) + "\n")
+    assert "line 2: column 13: when" in problems, problems
 
 
 def test_the_path_list_is_checked_on_a_headerless_record() -> None:
@@ -744,7 +825,7 @@ def test_skill_checklist_has_two_parts() -> None:
     now_part = next(p for p, t in zip(parts, titles) if "now" in t)
     not_run_part = next(p for p, t in zip(parts, titles) if "not run" in t)
     for phrase in ("when there is one", "could not be established", "its public log when there is one",
-                   "always has an `evidence` link", "fit to be shown publicly",
+                   "always has an `evidence` link", "fit to be shown publicly", "an outside reader can open",
                    "even if a private log", "posted", "system under test",
                    "`(unknown)`"):
         assert phrase in now_part, phrase
@@ -835,9 +916,8 @@ def test_evidence_may_hold_an_at_sign() -> None:
 def test_skill_names_the_guard_checks() -> None:
     # spec-example: live-check-record / the skill names the guard checks
     section = skill_section("The project's guard test")
-    numbered = re.findall(r"^(\d+)\. (.+)$", section, flags=re.M)
-    assert [n for n, _ in numbered] == ["1", "2", "3", "4", "5"]
-    item = {int(n): text for n, text in numbered}
+    item = numbered_items(section)
+    assert list(item) == [1, 2, 3, 4, 5]
     assert "header row" in item[1]
     assert "the only row of its subject" in item[2] and "same instant" in item[2]
     assert "has at least one row" in item[3] and "never from the record" in item[3]
@@ -1078,6 +1158,17 @@ def test_read_keeps_line_endings(tmp_path: Path) -> None:
     f = tmp_path / "r.csv"
     f.write_bytes(b'tool\r\n"a\rb"\n')
     assert read(f) == 'tool\r\n"a\rb"\n'
+
+
+def test_first_cells_ignores_escaped_pipes_and_fenced_tables() -> None:
+    assert first_cells("| a \\| b | c |\n|---|---|\n| `x` | 1 |\n") == ["`x`"]
+    with pytest.raises(StopIteration):
+        first_cells("```\n| a | b |\n|---|---|\n| `x` | 1 |\n```\n")
+
+
+def test_numbered_items_keep_their_continuation_lines() -> None:
+    items = numbered_items("1. one\n2. two\n   more of two\n\n3. three\n")
+    assert items == {1: "one", 2: "two more of two", 3: "three"}
 
 
 def test_first_cells_stops_at_an_html_comment() -> None:
