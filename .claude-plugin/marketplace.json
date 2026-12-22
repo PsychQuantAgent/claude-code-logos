@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "claude-code-logos",
-  "description": "Plugins that manage how Claude Code runs — how skills are written, where documentation answers come from, which deletions and edits under archive folders are refused, how live checks are recorded. Each states the evidence it rests on.",
+  "description": "Plugins that manage how Claude Code runs — how skills are written, where documentation answers come from, which deletions and edits under archive folders are refused, how live checks are recorded, how the routes to an outside system are described. Each states the evidence it rests on.",
   "owner": {
     "name": "Che Cheng",
     "email": "che@psychquant.com"
@@ -26,6 +26,16 @@
         "name": "Che Cheng"
       },
       "source": "./plugins/live-checks",
+      "category": "development"
+    },
+    {
+      "name": "access-routes",
+      "version": "0.1.0",
+      "description": "A shared way to describe the routes a project can take to an outside system (its files, its scripting, its window, its server, its API), and to decide when a call may fall back from one route to the next",
+      "author": {
+        "name": "Che Cheng"
+      },
+      "source": "./plugins/access-routes",
       "category": "development"
     },
     {
