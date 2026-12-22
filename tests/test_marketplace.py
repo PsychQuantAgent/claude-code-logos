@@ -317,24 +317,24 @@ def test_empty_catalogue_is_a_problem() -> None:
 
 
 @pytest.mark.usefixtures("submodule_checked_out")
-def test_two_entries_named_model_effort() -> None:
-    # spec-example: marketplace-catalogue / two entries named model-effort
+def test_two_entries_named_live_checks() -> None:
+    # spec-example: marketplace-catalogue / two entries named live-checks
     marketplace, readme, gitmodules = real()
-    marketplace["plugins"].append(copy.deepcopy(entry_named(marketplace, "model-effort")))
-    assert catalogue_problems(marketplace, readme, ROOT, gitmodules) == ["model-effort: listed 2 times"]
+    marketplace["plugins"].append(copy.deepcopy(entry_named(marketplace, "live-checks")))
+    assert catalogue_problems(marketplace, readme, ROOT, gitmodules) == ["live-checks: listed 2 times"]
 
 
 def test_relative_sources_and_their_outcomes(tmp_path: Path) -> None:
     # spec-example: marketplace-catalogue / relative sources and their outcomes
     cases = {
-        "./plugins/model-effort": [],
-        "./plugins/skill-best-practices": ["model-effort: name mismatch, the manifest says skill-best-practices"],
-        "./plugins/missing": ["model-effort: no manifest at ./plugins/missing"],
-        "../elsewhere": ["model-effort: relative source does not start with ./"],
-        "./../elsewhere": ["model-effort: source is outside the repository"],
+        "./plugins/live-checks": [],
+        "./plugins/skill-best-practices": ["live-checks: name mismatch, the manifest says skill-best-practices"],
+        "./plugins/missing": ["live-checks: no manifest at ./plugins/missing"],
+        "../elsewhere": ["live-checks: relative source does not start with ./"],
+        "./../elsewhere": ["live-checks: source is outside the repository"],
     }
     for source, expected in cases.items():
-        assert source_problems({"name": "model-effort", "source": source}, ROOT) == expected, source
+        assert source_problems({"name": "live-checks", "source": source}, ROOT) == expected, source
 
     manifest = tmp_path / "broken" / ".claude-plugin" / "plugin.json"
     manifest.parent.mkdir(parents=True)
@@ -417,11 +417,11 @@ def test_named_plugins_and_their_outcomes() -> None:
     assert "livedocs: is not listed" in catalogue_problems(without, readme, ROOT, gitmodules)
 
     moved = copy.deepcopy(marketplace)
-    entry_named(moved, "livedocs")["source"] = "./plugins/model-effort"
+    entry_named(moved, "livedocs")["source"] = "./plugins/live-checks"
     assert "livedocs: has another source" in catalogue_problems(moved, readme, ROOT, gitmodules)
 
     extra = copy.deepcopy(marketplace)
-    extra["plugins"].append({"name": "claude-hot-limit", "source": "./plugins/model-effort"})
+    extra["plugins"].append({"name": "claude-hot-limit", "source": "./plugins/live-checks"})
     assert "claude-hot-limit: is listed" in catalogue_problems(extra, readme, ROOT, gitmodules)
 
 
