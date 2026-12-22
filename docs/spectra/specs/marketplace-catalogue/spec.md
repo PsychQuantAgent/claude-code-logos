@@ -15,11 +15,11 @@ No two entries in the `plugins` array of `.claude-plugin/marketplace.json` SHALL
 - **WHEN** two entries in the `plugins` array have the same `name`
 - **THEN** the catalogue check reports the duplicated name
 
-##### Example: two entries named model-effort
+##### Example: two entries named live-checks
 
-- **GIVEN** the real `plugins` array with a second copy of the `model-effort` entry appended
+- **GIVEN** the real `plugins` array with a second copy of the `live-checks` entry appended
 - **WHEN** the catalogue check runs
-- **THEN** it reports exactly one problem, which names `model-effort`
+- **THEN** it reports exactly one problem, which names `live-checks`
 
 ---
 ### Requirement: A plugin in this repository is listed by a relative path
@@ -40,11 +40,11 @@ Every entry SHALL have a string `source` that starts with `./`, resolves to a di
 
 | Entry name | source | Manifest at source | Expected | Notes |
 | ---------- | ------ | ------------------ | -------- | ----- |
-| model-effort | ./plugins/model-effort | name model-effort | no problem | the current entry |
-| model-effort | ./plugins/skill-best-practices | name skill-best-practices | problem: name mismatch | wrong directory |
-| model-effort | ./plugins/missing | (no file) | problem: no manifest | directory absent |
-| model-effort | ../elsewhere | (not looked at) | problem: does not start with ./ | reported first |
-| model-effort | ./../elsewhere | (not looked at) | problem: outside the repository | path escapes the root |
+| live-checks | ./plugins/live-checks | name live-checks | no problem | the current entry |
+| live-checks | ./plugins/skill-best-practices | name skill-best-practices | problem: name mismatch | wrong directory |
+| live-checks | ./plugins/missing | (no file) | problem: no manifest | directory absent |
+| live-checks | ../elsewhere | (not looked at) | problem: does not start with ./ | reported first |
+| live-checks | ./../elsewhere | (not looked at) | problem: outside the repository | path escapes the root |
 | broken | ./broken | the text `not json` | problem: manifest is not a JSON object | temporary directory |
 | broken | ./broken | the JSON value `[]` | problem: manifest is not a JSON object | temporary directory |
 
@@ -239,7 +239,7 @@ The marketplace SHALL list `livedocs` with the source `./plugins/livedocs/plugin
 | ------------- | -------- |
 | the real array | no problem |
 | the real array without livedocs | problem: livedocs is not listed |
-| the real array with livedocs at ./plugins/model-effort | problem: livedocs has another source |
+| the real array with livedocs at ./plugins/live-checks | problem: livedocs has another source |
 | the real array plus an entry named claude-hot-limit | problem: claude-hot-limit is listed |
 
 <!-- @trace
