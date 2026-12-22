@@ -40,6 +40,7 @@ claude-code-logos/
 ├── plugins/                    ← 公開 plugin（在 marketplace.json 裡）
 │   ├── skill-best-practices/   ← 全部 9 個 practice，日常使用（skill ＋ hooks）
 │   ├── live-checks/            ← 各專案實機驗證 CSV 的共用欄位與規則（只有 skill；依據是作者在 che-apple-mail-mcp 的經驗，沒有已發表的研究，#55）
+│   ├── access-routes/          ← 碰同一個外部系統的多條路線怎麼描述、什麼時候可以換路（只有 skill ＋範本；依據是作者在一個專案的經驗與兩次試填，沒有已發表的研究，#63）
 │   ├── livedocs/               ← git submodule：整個 PsychQuantAgent/livedocs repo；plugin 在它裡面的 plugins/livedocs/（#18）
 │   └── archive-first/          ← git submodule：整個 PsychQuant/archive-first repo，repo 根目錄就是 plugin（#17）
 ├── lab/                        ← 實驗用 plugin（不在 marketplace.json 裡）
@@ -56,7 +57,7 @@ claude-code-logos/
 
 | 目錄 | 在 marketplace.json | 安裝方式 | 用途 |
 |------|---------------------|---------|------|
-| `plugins/` | 是 | `claude plugin install skill-best-practices@claude-code-logos`、`claude plugin install live-checks@claude-code-logos` | 一般使用者。`skill-best-practices` 是全部 practice 一起裝；`live-checks` 是獨立的 skill，不屬於九個 practice。`model-effort` 已搬到 `PsychQuantAgent/llm-selection`（#61） |
+| `plugins/` | 是 | `claude plugin install skill-best-practices@claude-code-logos`、`claude plugin install live-checks@claude-code-logos`、`claude plugin install access-routes@claude-code-logos` | 一般使用者。`skill-best-practices` 是全部 practice 一起裝；`live-checks` 與 `access-routes` 是獨立的 skill，不屬於九個 practice。`model-effort` 已搬到 `PsychQuantAgent/llm-selection`（#61） |
 | `plugins/` 底下的 submodule | 是 | `claude plugin install livedocs@claude-code-logos` | `plugins/livedocs` 是指向 `PsychQuantAgent/livedocs` 的 git submodule，這個 repo 只記錄它停在哪個 commit。plugin 外殼、MCP 原始碼與 release 都在那個 repo；條目的 `source` 是 `./plugins/livedocs/plugins/livedocs` |
 | 同上 | 是 | `claude plugin install archive-first@claude-code-logos` | `plugins/archive-first` 是指向 `PsychQuant/archive-first` 的 git submodule，那個 repo 的根目錄就是 plugin，所以條目的 `source` 是 `./plugins/archive-first`。依據是作者自己的事故說明，沒有已發表的研究（#17） |
 | `lab/` | 否 | `claude --plugin-dir ./lab/checklist-visibility` | 實驗用，只載入單一介入 |

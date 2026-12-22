@@ -1,0 +1,8 @@
+{
+  "name": "access-routes",
+  "version": "0.1.0",
+  "description": "A shared way to describe the routes a project can take to an outside system (its files, its scripting, its window, its server, its API), and to decide when a call may fall back from one route to the next",
+  "author": {
+    "name": "Che Cheng"
+  }
+}
